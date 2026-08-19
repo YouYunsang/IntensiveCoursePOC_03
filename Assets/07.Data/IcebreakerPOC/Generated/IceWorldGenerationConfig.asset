@@ -1,0 +1,41 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ecb25064cee50b6408ec0cd75bcf0482, type: 3}
+  m_Name: IceWorldGenerationConfig
+  m_EditorClassIdentifier: Assembly-CSharp::IcebreakerRoguelite.POC.IceWorldGenerationConfig
+  _chunkSize: 12
+  _cellSize: 1
+  _activeChunkRadius: 2
+  _startClearRadius: 7
+  _resourceDepositChancePerChunk: 0.34
+  _resourceYieldRange: {x: 3, y: 7}
+  _largeDepositRadius: 1.15
+  _distanceBands:
+  - _minimumDistance: 0
+    _iceTier: {fileID: 11400000, guid: ab135547e94bc334590ecad0706e34db, type: 2}
+    _tile: {fileID: 11400000, guid: 796f5f94628a5c14fa65c29ddc7121b0, type: 2}
+  - _minimumDistance: 70
+    _iceTier: {fileID: 11400000, guid: c8ca5f61bedf26f40b23cdaccbe65ada, type: 2}
+    _tile: {fileID: 11400000, guid: fca3234a5c81e1b4098f4218f60e270c, type: 2}
+  - _minimumDistance: 160
+    _iceTier: {fileID: 11400000, guid: 825bbcb470dd9064bbb77da714a154dc, type: 2}
+    _tile: {fileID: 11400000, guid: 739271dd903d75445a52563603410453, type: 2}
+  - _minimumDistance: 280
+    _iceTier: {fileID: 11400000, guid: acd09d2ca7ce5954e9932c39a2eb1f1a, type: 2}
+    _tile: {fileID: 11400000, guid: 2265db68273c841458088b83dcc67b19, type: 2}
+  _resources:
+  - {fileID: 11400000, guid: 34f59da0ac3690046820f18bc64bff70, type: 2}
+  - {fileID: 11400000, guid: 1a26665f75346e14b8fd8e460344539a, type: 2}
+  - {fileID: 11400000, guid: 3291ffb6c58193440ba2b5a9aff28dce, type: 2}
+  - {fileID: 11400000, guid: caf0e738ad907fa4abe3d8a0db870c83, type: 2}
+  - {fileID: 11400000, guid: 5014b76418d1fcf42b37bf4fe7eff2b2, type: 2}
+  - {fileID: 11400000, guid: 74553a3c16b06ca4bad8c9455698e2c1, type: 2}

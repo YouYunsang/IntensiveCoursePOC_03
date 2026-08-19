@@ -1,0 +1,22 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 6469f86549af3c84c9c7fe9de7a176e1, type: 3}
+  m_Name: ShipMovementConfig
+  m_EditorClassIdentifier: Assembly-CSharp::IcebreakerRoguelite.POC.ShipMovementConfig
+  _maxForwardSpeed: 7
+  _maxReverseSpeed: 2.8
+  _acceleration: 5.2
+  _deceleration: 2.4
+  _turnSpeed: 110
+  _stationaryTurnFactor: 0.32
+  _lateralGrip: 7
+  _velocityResponse: 5

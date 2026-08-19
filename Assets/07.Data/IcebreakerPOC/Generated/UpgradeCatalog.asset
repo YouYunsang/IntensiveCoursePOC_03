@@ -1,0 +1,62 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 35e55f51524aae94ebb883276ae7c9c3, type: 3}
+  m_Name: UpgradeCatalog
+  m_EditorClassIdentifier: Assembly-CSharp::IcebreakerRoguelite.POC.UpgradeCatalog
+  _tracks:
+  - _type: 0
+    _levelCosts:
+    - _costs:
+      - _resource: {fileID: 11400000, guid: 34f59da0ac3690046820f18bc64bff70, type: 2}
+        _amount: 8
+    - _costs:
+      - _resource: {fileID: 11400000, guid: 34f59da0ac3690046820f18bc64bff70, type: 2}
+        _amount: 12
+      - _resource: {fileID: 11400000, guid: 1a26665f75346e14b8fd8e460344539a, type: 2}
+        _amount: 5
+    - _costs:
+      - _resource: {fileID: 11400000, guid: 1a26665f75346e14b8fd8e460344539a, type: 2}
+        _amount: 10
+      - _resource: {fileID: 11400000, guid: 3291ffb6c58193440ba2b5a9aff28dce, type: 2}
+        _amount: 6
+  - _type: 1
+    _levelCosts:
+    - _costs:
+      - _resource: {fileID: 11400000, guid: 34f59da0ac3690046820f18bc64bff70, type: 2}
+        _amount: 10
+    - _costs:
+      - _resource: {fileID: 11400000, guid: 1a26665f75346e14b8fd8e460344539a, type: 2}
+        _amount: 10
+      - _resource: {fileID: 11400000, guid: 3291ffb6c58193440ba2b5a9aff28dce, type: 2}
+        _amount: 4
+    - _costs:
+      - _resource: {fileID: 11400000, guid: 3291ffb6c58193440ba2b5a9aff28dce, type: 2}
+        _amount: 10
+      - _resource: {fileID: 11400000, guid: caf0e738ad907fa4abe3d8a0db870c83, type: 2}
+        _amount: 5
+  - _type: 2
+    _levelCosts:
+    - _costs:
+      - _resource: {fileID: 11400000, guid: 34f59da0ac3690046820f18bc64bff70, type: 2}
+        _amount: 7
+      - _resource: {fileID: 11400000, guid: 1a26665f75346e14b8fd8e460344539a, type: 2}
+        _amount: 4
+    - _costs:
+      - _resource: {fileID: 11400000, guid: 1a26665f75346e14b8fd8e460344539a, type: 2}
+        _amount: 9
+      - _resource: {fileID: 11400000, guid: 3291ffb6c58193440ba2b5a9aff28dce, type: 2}
+        _amount: 5
+    - _costs:
+      - _resource: {fileID: 11400000, guid: 3291ffb6c58193440ba2b5a9aff28dce, type: 2}
+        _amount: 8
+      - _resource: {fileID: 11400000, guid: caf0e738ad907fa4abe3d8a0db870c83, type: 2}
+        _amount: 5

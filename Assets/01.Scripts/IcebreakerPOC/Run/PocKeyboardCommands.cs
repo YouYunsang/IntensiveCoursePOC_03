@@ -1,0 +1,155 @@
+using System.Collections.Generic;
+using System.Linq;
+using UnityEngine;
+using UnityEngine.InputSystem;
+
+namespace IcebreakerRoguelite.POC
+{
+    /// <summary>
+    /// POC 검증용 출항/업그레이드/화물 버리기 키 입력을 Update에서 처리한다.
+    /// </summary>
+    public sealed class PocKeyboardCommands : MonoBehaviour
+    {
+        private const int DEBUG_RESOURCE_GRANT_AMOUNT = 30;
+
+        [SerializeField, Tooltip("F8 POC 테스트 자원 지급에 사용할 6종 자원 목록입니다.")]
+        private IceWorldGenerationConfig _worldConfig;
+
+        private readonly List<string> _cargoResourceIds = new();
+        private int _selectedCargoIndex;
+
+        public string SelectedCargoId => _cargoResourceIds.Count == 0 ? string.Empty : _cargoResourceIds[Mathf.Clamp(_selectedCargoIndex, 0, _cargoResourceIds.Count - 1)];
+
+        /// <summary>
+        /// HUD에서 사용할 화물 목록 스냅샷을 구독한다.
+        /// </summary>
+        private void OnEnable()
+        {
+            GameplayEvents.CargoChanged += HandleCargoChanged;
+        }
+
+        /// <summary>
+        /// 비활성화 시 화물 변경 구독을 해제한다.
+        /// </summary>
+        private void OnDisable()
+        {
+            GameplayEvents.CargoChanged -= HandleCargoChanged;
+        }
+
+        /// <summary>
+        /// POC 명령 키를 프레임마다 읽어 이벤트/명령 버스로 전달한다.
+        /// </summary>
+        private void Update()
+        {
+            Keyboard keyboard = Keyboard.current;
+            if (keyboard == null)
+            {
+                return;
+            }
+
+            if (keyboard.enterKey.wasPressedThisFrame)
+            {
+                GameplayEvents.RequestRunStart();
+            }
+
+            if (keyboard.rKey.wasPressedThisFrame)
+            {
+                GameplayEvents.RequestRunReturn();
+            }
+
+            if (keyboard.digit1Key.wasPressedThisFrame)
+            {
+                GameplayEvents.RaiseUpgradeRequested(UpgradeType.Engine);
+            }
+
+            if (keyboard.digit2Key.wasPressedThisFrame)
+            {
+                GameplayEvents.RaiseUpgradeRequested(UpgradeType.Breaker);
+            }
+
+            if (keyboard.digit3Key.wasPressedThisFrame)
+            {
+                GameplayEvents.RaiseUpgradeRequested(UpgradeType.CargoCapacity);
+            }
+
+            if (keyboard.leftBracketKey.wasPressedThisFrame)
+            {
+                CycleCargo(-1);
+            }
+
+            if (keyboard.rightBracketKey.wasPressedThisFrame)
+            {
+                CycleCargo(1);
+            }
+
+            if (keyboard.backspaceKey.wasPressedThisFrame && !string.IsNullOrEmpty(SelectedCargoId))
+            {
+                CargoCommandBus.TryDrop(SelectedCargoId, 1);
+            }
+
+            if (keyboard.f8Key.wasPressedThisFrame)
+            {
+                GrantDebugResources();
+            }
+
+            if (keyboard.f9Key.wasPressedThisFrame)
+            {
+                ProgressionRuntime.ResetSave();
+                GameplayEvents.RaisePocMessage("POC 세이브를 초기화했습니다.");
+            }
+        }
+
+
+        /// <summary>
+        /// 업그레이드 검증 시간을 줄이기 위해 6종 POC 자원을 테스트 수량만큼 기지 창고에 지급한다.
+        /// </summary>
+        private void GrantDebugResources()
+        {
+            if (_worldConfig?.Resources == null)
+            {
+                return;
+            }
+
+            Dictionary<string, int> grant = new(System.StringComparer.Ordinal);
+            for (int i = 0; i < _worldConfig.Resources.Count; i++)
+            {
+                ResourceDefinition resource = _worldConfig.Resources[i];
+                if (resource != null && !resource.IsFuel)
+                {
+                    grant[resource.Id] = DEBUG_RESOURCE_GRANT_AMOUNT;
+                }
+            }
+
+            ProgressionRuntime.AddResources(grant);
+            GameplayEvents.RaisePocMessage($"POC 테스트용 자원을 종류별 {DEBUG_RESOURCE_GRANT_AMOUNT}개 지급했습니다.");
+        }
+
+        /// <summary>
+        /// 현재 적재된 자원 ID 목록을 정렬해 선택 인덱스를 안전하게 유지한다.
+        /// </summary>
+        private void HandleCargoChanged(CargoSnapshot snapshot)
+        {
+            _cargoResourceIds.Clear();
+            if (snapshot?.ItemCounts != null)
+            {
+                _cargoResourceIds.AddRange(snapshot.ItemCounts.Where(pair => pair.Value > 0).Select(pair => pair.Key).OrderBy(id => id));
+            }
+
+            _selectedCargoIndex = _cargoResourceIds.Count == 0 ? 0 : Mathf.Clamp(_selectedCargoIndex, 0, _cargoResourceIds.Count - 1);
+        }
+
+        /// <summary>
+        /// 화물이 꽉 찼을 때 버릴 자원을 선택할 수 있도록 이전/다음 항목으로 이동한다.
+        /// </summary>
+        private void CycleCargo(int direction)
+        {
+            if (_cargoResourceIds.Count == 0)
+            {
+                return;
+            }
+
+            _selectedCargoIndex = (_selectedCargoIndex + direction + _cargoResourceIds.Count) % _cargoResourceIds.Count;
+            GameplayEvents.RaisePocMessage($"버릴 자원 선택: {SelectedCargoId} / Backspace: 1개 버리기");
+        }
+    }
+}

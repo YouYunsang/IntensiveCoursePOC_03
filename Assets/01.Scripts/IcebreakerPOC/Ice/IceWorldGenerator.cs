@@ -1,0 +1,559 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+using UnityEngine.Tilemaps;
+
+namespace IcebreakerRoguelite.POC
+{
+    /// <summary>
+    /// 하나의 거대한 절차 생성 빙하 지대를 청크 단위로 스트리밍하고 파괴 상태를 런 동안 보존한다.
+    /// </summary>
+    [RequireComponent(typeof(Grid))]
+    public sealed class IceWorldGenerator : MonoBehaviour
+    {
+        private const int HASH_MULTIPLIER = 397;
+        private sealed class CellData
+        {
+            public Vector3Int Cell { get; set; }
+            public IceTierDefinition Tier { get; set; }
+            public TileBase Tile { get; set; }
+            public float Health { get; set; }
+            public bool Destroyed { get; set; }
+        }
+
+        private sealed class DepositData
+        {
+            public Vector2 WorldPosition { get; set; }
+            public ResourceDefinition Resource { get; set; }
+            public IceTierDefinition Tier { get; set; }
+            public int YieldAmount { get; set; }
+            public float Health { get; set; }
+            public bool Destroyed { get; set; }
+        }
+
+        private sealed class ChunkData
+        {
+            public Vector2Int Coordinate { get; set; }
+            public List<CellData> Cells { get; } = new();
+            public Dictionary<Vector3Int, CellData> CellLookup { get; } = new();
+            public List<DepositData> Deposits { get; } = new();
+            public GameObject RuntimeRoot { get; set; }
+        }
+
+        [SerializeField, Tooltip("청크 크기, 거리별 빙하 단계, 자원 생성 규칙 데이터입니다.")]
+        private IceWorldGenerationConfig _config;
+
+        [SerializeField, Tooltip("POC 대형 자원 빙하에 공통으로 사용할 Sprite입니다.")]
+        private Sprite _largeIceSprite;
+
+        [SerializeField, Tooltip("같은 GameObject의 Grid입니다. Reset에서 자동 연결됩니다.")]
+        private Grid _grid;
+
+        private readonly Dictionary<Vector2Int, ChunkData> _chunks = new();
+        private readonly List<Vector2Int> _unloadBuffer = new();
+        private readonly Dictionary<IceTierDefinition, Tile> _runtimeTileFallbacks = new();
+        private RunStartContext _runContext;
+        private RunState _runState = RunState.AtBase;
+        private Vector2Int _lastCenterChunk = new(int.MinValue, int.MinValue);
+
+        /// <summary>
+        /// Inspector에서 Grid 자기 참조를 자동 연결한다.
+        /// </summary>
+        private void Reset()
+        {
+            _grid = GetComponent<Grid>();
+        }
+
+        /// <summary>
+        /// 런타임 안전을 위해 누락된 Grid 참조만 보완한다.
+        /// </summary>
+        private void Awake()
+        {
+            _grid ??= GetComponent<Grid>();
+            EnsureVisualFallbacks();
+        }
+
+        /// <summary>
+        /// 런 시작/종료와 쇄빙선 위치 이벤트를 구독한다.
+        /// </summary>
+        private void OnEnable()
+        {
+            GameplayEvents.RunStarted += HandleRunStarted;
+            GameplayEvents.RunCompleted += HandleRunEnded;
+            GameplayEvents.RunFailed += HandleRunEnded;
+            GameplayEvents.RunStateChanged += HandleRunStateChanged;
+            GameplayEvents.ShipPoseChanged += HandleShipPoseChanged;
+        }
+
+        /// <summary>
+        /// 비활성화 시 모든 월드 이벤트 구독을 해제한다.
+        /// </summary>
+        private void OnDisable()
+        {
+            GameplayEvents.RunStarted -= HandleRunStarted;
+            GameplayEvents.RunCompleted -= HandleRunEnded;
+            GameplayEvents.RunFailed -= HandleRunEnded;
+            GameplayEvents.RunStateChanged -= HandleRunStateChanged;
+            GameplayEvents.ShipPoseChanged -= HandleShipPoseChanged;
+        }
+
+        /// <summary>
+        /// 런타임에 생성한 임시 Tile ScriptableObject를 정리한다.
+        /// </summary>
+        private void OnDestroy()
+        {
+            foreach (KeyValuePair<IceTierDefinition, Tile> pair in _runtimeTileFallbacks)
+            {
+                if (pair.Value != null)
+                {
+                    Destroy(pair.Value);
+                }
+            }
+
+            _runtimeTileFallbacks.Clear();
+        }
+
+        /// <summary>
+        /// 새 런 시작 시 이전 청크 상태를 비우고 출항 지점 주변 청크를 생성한다.
+        /// </summary>
+        private void HandleRunStarted(RunStartContext context)
+        {
+            ClearAllChunks();
+            EnsureVisualFallbacks();
+            _runContext = context;
+            _lastCenterChunk = new Vector2Int(int.MinValue, int.MinValue);
+
+            if (_grid != null && _config != null)
+            {
+                _grid.cellSize = new Vector3(_config.CellSize, _config.CellSize, 1f);
+                UpdateActiveChunks(context.SpawnPosition);
+            }
+        }
+
+        /// <summary>
+        /// 런이 끝나면 필드 오브젝트와 런 전용 절차 생성 상태를 모두 정리한다.
+        /// </summary>
+        private void HandleRunEnded()
+        {
+            ClearAllChunks();
+        }
+
+        /// <summary>
+        /// 현재 런 상태를 저장한다.
+        /// </summary>
+        private void HandleRunStateChanged(RunState state)
+        {
+            _runState = state;
+        }
+
+        /// <summary>
+        /// 쇄빙선이 다른 청크로 이동했을 때만 주변 청크 로드/언로드를 갱신한다.
+        /// </summary>
+        private void HandleShipPoseChanged(Vector2 position, Vector2 forward)
+        {
+            if ((_runState != RunState.Exploring && _runState != RunState.Returning) || _config == null)
+            {
+                return;
+            }
+
+            Vector2Int center = WorldToChunk(position);
+            if (center == _lastCenterChunk)
+            {
+                return;
+            }
+
+            UpdateActiveChunks(position);
+        }
+
+        /// <summary>
+        /// 현재 쇄빙선 청크 주변의 필요한 청크를 로드하고 멀어진 런타임 오브젝트만 언로드한다.
+        /// </summary>
+        private void UpdateActiveChunks(Vector2 shipPosition)
+        {
+            Vector2Int center = WorldToChunk(shipPosition);
+            _lastCenterChunk = center;
+            int radius = _config.ActiveChunkRadius;
+
+            for (int y = -radius; y <= radius; y++)
+            {
+                for (int x = -radius; x <= radius; x++)
+                {
+                    Vector2Int coordinate = center + new Vector2Int(x, y);
+                    if (!_chunks.TryGetValue(coordinate, out ChunkData chunk))
+                    {
+                        chunk = GenerateChunkData(coordinate);
+                        _chunks.Add(coordinate, chunk);
+                    }
+
+                    if (chunk.RuntimeRoot == null)
+                    {
+                        InstantiateChunk(chunk);
+                    }
+                }
+            }
+
+            _unloadBuffer.Clear();
+            foreach (KeyValuePair<Vector2Int, ChunkData> pair in _chunks)
+            {
+                if (pair.Value.RuntimeRoot == null)
+                {
+                    continue;
+                }
+
+                Vector2Int delta = pair.Key - center;
+                if (Mathf.Abs(delta.x) > radius || Mathf.Abs(delta.y) > radius)
+                {
+                    _unloadBuffer.Add(pair.Key);
+                }
+            }
+
+            for (int i = 0; i < _unloadBuffer.Count; i++)
+            {
+                ChunkData chunk = _chunks[_unloadBuffer[i]];
+                Destroy(chunk.RuntimeRoot);
+                chunk.RuntimeRoot = null;
+            }
+        }
+
+        /// <summary>
+        /// 동일 런 시드와 청크 좌표에서 항상 같은 기본 빙하/자원 배치를 생성한다.
+        /// </summary>
+        private ChunkData GenerateChunkData(Vector2Int coordinate)
+        {
+            ChunkData chunk = new() { Coordinate = coordinate };
+            int chunkSeed = CombineSeed(_runContext.Seed, coordinate.x, coordinate.y);
+            System.Random random = new(chunkSeed);
+            DepositData deposit = TryGenerateDeposit(coordinate, random);
+            if (deposit != null)
+            {
+                chunk.Deposits.Add(deposit);
+            }
+
+            int chunkSize = _config.ChunkSize;
+            Vector3Int baseCell = new(coordinate.x * chunkSize, coordinate.y * chunkSize, 0);
+            for (int localY = 0; localY < chunkSize; localY++)
+            {
+                for (int localX = 0; localX < chunkSize; localX++)
+                {
+                    Vector3Int cell = baseCell + new Vector3Int(localX, localY, 0);
+                    Vector2 worldCenter = CellToWorldCenter(cell);
+                    if (Vector2.Distance(worldCenter, _runContext.SpawnPosition) < _config.StartClearRadius)
+                    {
+                        continue;
+                    }
+
+                    if (deposit != null && Vector2.Distance(worldCenter, deposit.WorldPosition) <= _config.LargeDepositRadius * 1.15f)
+                    {
+                        continue;
+                    }
+
+                    IceWorldGenerationConfig.DistanceIceBand band = _config.GetBandForDistance(Vector2.Distance(worldCenter, _runContext.SpawnPosition));
+                    if (band?.IceTier == null)
+                    {
+                        continue;
+                    }
+
+                    TileBase renderTile = ResolveRenderableTile(band);
+                    if (renderTile == null)
+                    {
+                        continue;
+                    }
+
+                    CellData cellData = new()
+                    {
+                        Cell = cell,
+                        Tier = band.IceTier,
+                        Tile = renderTile,
+                        Health = band.IceTier.Durability,
+                        Destroyed = false
+                    };
+                    chunk.Cells.Add(cellData);
+                    chunk.CellLookup[cell] = cellData;
+                }
+            }
+
+            return chunk;
+        }
+
+        /// <summary>
+        /// 청크 거리와 자원 등장 가중치를 기준으로 최대 하나의 자원 빙하 지대를 생성한다.
+        /// </summary>
+        private DepositData TryGenerateDeposit(Vector2Int coordinate, System.Random random)
+        {
+            if (random.NextDouble() > _config.ResourceDepositChancePerChunk || _config.Resources == null || _config.Resources.Count == 0)
+            {
+                return null;
+            }
+
+            int chunkSize = _config.ChunkSize;
+            float chunkWorldSize = chunkSize * _config.CellSize;
+            Vector2 chunkMin = new(coordinate.x * chunkWorldSize, coordinate.y * chunkWorldSize);
+            Vector2 chunkCenter = chunkMin + Vector2.one * (chunkWorldSize * 0.5f);
+            float centerDistance = Vector2.Distance(chunkCenter, _runContext.SpawnPosition);
+            if (centerDistance < _config.StartClearRadius + _config.LargeDepositRadius)
+            {
+                return null;
+            }
+
+            ResourceDefinition resource = PickWeightedResource(centerDistance, random);
+            if (resource == null)
+            {
+                return null;
+            }
+
+            IceWorldGenerationConfig.DistanceIceBand tierBand = _config.GetBandForTier(resource.IceTier);
+            if (tierBand?.IceTier == null)
+            {
+                return null;
+            }
+
+            float margin = _config.LargeDepositRadius + _config.CellSize;
+            float x = Mathf.Lerp(chunkMin.x + margin, chunkMin.x + chunkWorldSize - margin, (float)random.NextDouble());
+            float y = Mathf.Lerp(chunkMin.y + margin, chunkMin.y + chunkWorldSize - margin, (float)random.NextDouble());
+            Vector2 position = new(x, y);
+            if (Vector2.Distance(position, _runContext.SpawnPosition) < _config.StartClearRadius + _config.LargeDepositRadius)
+            {
+                return null;
+            }
+
+            int minYield = Mathf.Max(1, _config.ResourceYieldRange.x);
+            int maxYield = Mathf.Max(minYield, _config.ResourceYieldRange.y);
+            int yieldAmount = random.Next(minYield, maxYield + 1);
+
+            return new DepositData
+            {
+                WorldPosition = position,
+                Resource = resource,
+                Tier = tierBand.IceTier,
+                YieldAmount = yieldAmount,
+                Health = tierBand.IceTier.Durability,
+                Destroyed = false
+            };
+        }
+
+        /// <summary>
+        /// 현재 거리에서 등장 가능한 6종 자원 중 SpawnWeight 비율로 하나를 선택한다.
+        /// </summary>
+        private ResourceDefinition PickWeightedResource(float distance, System.Random random)
+        {
+            float totalWeight = 0f;
+            for (int i = 0; i < _config.Resources.Count; i++)
+            {
+                ResourceDefinition resource = _config.Resources[i];
+                if (resource != null && !resource.IsFuel && distance >= resource.MinimumSpawnDistance)
+                {
+                    totalWeight += resource.SpawnWeight;
+                }
+            }
+
+            if (totalWeight <= 0f)
+            {
+                return null;
+            }
+
+            float roll = (float)random.NextDouble() * totalWeight;
+            ResourceDefinition lastEligible = null;
+            for (int i = 0; i < _config.Resources.Count; i++)
+            {
+                ResourceDefinition resource = _config.Resources[i];
+                if (resource == null || resource.IsFuel || distance < resource.MinimumSpawnDistance)
+                {
+                    continue;
+                }
+
+                lastEligible = resource;
+                roll -= resource.SpawnWeight;
+                if (roll <= 0f)
+                {
+                    return resource;
+                }
+            }
+
+            return lastEligible;
+        }
+
+        /// <summary>
+        /// 저장된 청크 데이터에서 Tilemap과 대형 자원 빙하 GameObject를 복원한다.
+        /// </summary>
+        private void InstantiateChunk(ChunkData chunk)
+        {
+            GameObject root = new($"IceChunk_{chunk.Coordinate.x}_{chunk.Coordinate.y}");
+            root.transform.SetParent(transform, false);
+            chunk.RuntimeRoot = root;
+
+            GameObject tilemapObject = new("BreakableIceTilemap", typeof(Tilemap), typeof(TilemapRenderer), typeof(TilemapCollider2D), typeof(BreakableIceTilemap));
+            tilemapObject.transform.SetParent(root.transform, false);
+
+            Tilemap tilemap = tilemapObject.GetComponent<Tilemap>();
+            TilemapRenderer renderer = tilemapObject.GetComponent<TilemapRenderer>();
+            renderer.sortOrder = TilemapRenderer.SortOrder.TopRight;
+
+            List<BreakableIceTilemap.CellSeed> seeds = new(chunk.Cells.Count);
+            for (int i = 0; i < chunk.Cells.Count; i++)
+            {
+                CellData cellData = chunk.Cells[i];
+                if (cellData.Destroyed || cellData.Health <= 0f || cellData.Tile == null || cellData.Tier == null)
+                {
+                    continue;
+                }
+
+                tilemap.SetTile(cellData.Cell, cellData.Tile);
+                seeds.Add(new BreakableIceTilemap.CellSeed(cellData.Cell, cellData.Tier, cellData.Health));
+            }
+
+            BreakableIceTilemap breakableTilemap = tilemapObject.GetComponent<BreakableIceTilemap>();
+            breakableTilemap.Initialize(seeds, (cell, health, destroyed) => HandleCellStateChanged(chunk, cell, health, destroyed));
+
+            for (int i = 0; i < chunk.Deposits.Count; i++)
+            {
+                DepositData deposit = chunk.Deposits[i];
+                if (!deposit.Destroyed && deposit.Health > 0f)
+                {
+                    InstantiateDeposit(root.transform, deposit);
+                }
+            }
+        }
+
+        /// <summary>
+        /// 큰 개별 GameObject로 자원 빙하를 만들고 레이더/자원 방출 모듈을 조립한다.
+        /// </summary>
+        private void InstantiateDeposit(Transform parent, DepositData deposit)
+        {
+            GameObject depositObject = new($"ResourceIce_{deposit.Resource.DisplayName}");
+            depositObject.transform.SetParent(parent, false);
+            depositObject.transform.position = deposit.WorldPosition;
+            depositObject.transform.localScale = Vector3.one * (_config.LargeDepositRadius * 2f);
+
+            SpriteRenderer spriteRenderer = depositObject.AddComponent<SpriteRenderer>();
+            spriteRenderer.sprite = _largeIceSprite != null ? _largeIceSprite : PocRuntimeSpriteLibrary.Square;
+            spriteRenderer.color = deposit.Resource.DebugColor;
+            spriteRenderer.sortingOrder = 5;
+
+            CircleCollider2D collider = depositObject.AddComponent<CircleCollider2D>();
+            collider.radius = 0.5f;
+
+            LargeIceChunk largeIce = depositObject.AddComponent<LargeIceChunk>();
+            largeIce.Initialize(deposit.Tier, deposit.Health, (health, destroyed) =>
+            {
+                deposit.Health = health;
+                deposit.Destroyed = destroyed;
+            });
+
+            ResourceDeposit resourceDeposit = depositObject.AddComponent<ResourceDeposit>();
+            resourceDeposit.Initialize(deposit.Resource, deposit.YieldAmount);
+
+            RadarTarget radarTarget = depositObject.AddComponent<RadarTarget>();
+            radarTarget.Initialize(RadarTargetCategory.Resource, RadarTargetPrecision.ApproximateDirection);
+        }
+
+        /// <summary>
+        /// Editor 생성 Sprite가 누락된 경우 대형 빙하용 공유 런타임 Sprite를 준비한다.
+        /// </summary>
+        private void EnsureVisualFallbacks()
+        {
+            if (_largeIceSprite == null)
+            {
+                _largeIceSprite = PocRuntimeSpriteLibrary.Square;
+            }
+        }
+
+        /// <summary>
+        /// 거리 구간의 Tile이 실제 Sprite를 갖지 못한 경우 에셋을 수정하지 않고 런타임 전용 Tile을 대신 반환한다.
+        /// </summary>
+        private TileBase ResolveRenderableTile(IceWorldGenerationConfig.DistanceIceBand band)
+        {
+            if (band == null || band.IceTier == null)
+            {
+                return null;
+            }
+
+            if (band.Tile is Tile standardTile && standardTile.sprite != null)
+            {
+                return standardTile;
+            }
+
+            if (band.Tile != null && band.Tile is not Tile)
+            {
+                return band.Tile;
+            }
+
+            if (_runtimeTileFallbacks.TryGetValue(band.IceTier, out Tile cachedTile) && cachedTile != null)
+            {
+                return cachedTile;
+            }
+
+            Tile runtimeTile = ScriptableObject.CreateInstance<Tile>();
+            runtimeTile.name = $"RuntimeIceTile_Tier{band.IceTier.StrengthTier}";
+            runtimeTile.sprite = PocRuntimeSpriteLibrary.Square;
+            runtimeTile.color = band.IceTier.DebugColor;
+            runtimeTile.colliderType = Tile.ColliderType.Grid;
+            runtimeTile.hideFlags = HideFlags.HideAndDontSave;
+            _runtimeTileFallbacks[band.IceTier] = runtimeTile;
+            return runtimeTile;
+        }
+
+        /// <summary>
+        /// Tilemap 셀 HP 변경을 영구 청크 상태에 반영해 언로드 후 재진입해도 파괴 상태를 유지한다.
+        /// </summary>
+        private void HandleCellStateChanged(ChunkData chunk, Vector3Int cell, float health, bool destroyed)
+        {
+            if (!chunk.CellLookup.TryGetValue(cell, out CellData data))
+            {
+                return;
+            }
+
+            data.Health = health;
+            data.Destroyed = destroyed;
+        }
+
+        /// <summary>
+        /// 월드 위치를 청크 좌표로 변환한다.
+        /// </summary>
+        private Vector2Int WorldToChunk(Vector2 worldPosition)
+        {
+            float chunkWorldSize = _config.ChunkSize * _config.CellSize;
+            return new Vector2Int(
+                Mathf.FloorToInt(worldPosition.x / chunkWorldSize),
+                Mathf.FloorToInt(worldPosition.y / chunkWorldSize));
+        }
+
+        /// <summary>
+        /// Grid 셀 중심의 월드 좌표를 반환한다.
+        /// </summary>
+        private Vector2 CellToWorldCenter(Vector3Int cell)
+        {
+            return _grid != null ? (Vector2)_grid.GetCellCenterWorld(cell) : new Vector2((cell.x + 0.5f) * _config.CellSize, (cell.y + 0.5f) * _config.CellSize);
+        }
+
+        /// <summary>
+        /// 런 시드와 정수 청크 좌표를 빠르게 혼합해 청크 전용 시드를 만든다.
+        /// </summary>
+        private static int CombineSeed(int seed, int x, int y)
+        {
+            unchecked
+            {
+                int hash = seed;
+                hash = hash * HASH_MULTIPLIER ^ x;
+                hash = hash * HASH_MULTIPLIER ^ y;
+                return hash;
+            }
+        }
+
+        /// <summary>
+        /// 현재 런의 모든 런타임 청크 GameObject와 저장 상태를 제거한다.
+        /// </summary>
+        private void ClearAllChunks()
+        {
+            foreach (KeyValuePair<Vector2Int, ChunkData> pair in _chunks)
+            {
+                if (pair.Value.RuntimeRoot != null)
+                {
+                    Destroy(pair.Value.RuntimeRoot);
+                }
+            }
+
+            _chunks.Clear();
+            _unloadBuffer.Clear();
+        }
+    }
+}

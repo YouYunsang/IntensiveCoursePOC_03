@@ -1,0 +1,31 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: cdeeadee5f885f34cbcf8762dc1fa534, type: 3}
+  m_Name: BreakerConfig
+  m_EditorClassIdentifier: Assembly-CSharp::IcebreakerRoguelite.POC.BreakerConfig
+  _levels:
+  - _breakerTier: 1
+    _damagePerSecond: 24
+  - _breakerTier: 2
+    _damagePerSecond: 38
+  - _breakerTier: 3
+    _damagePerSecond: 58
+  - _breakerTier: 4
+    _damagePerSecond: 82
+  _overTierDamageMultiplier: 2.75
+  _sameTierDamageMultiplier: 1
+  _underTierDamageMultiplier: 0.18
+  _blockedTierGap: 2
+  _blockedBounceImpulse: 5
+  _blockedHullDamage: 7
+  _speedHullDamageFactor: 0.75
+  _frontContactDotMinimum: 0.1
