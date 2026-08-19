@@ -15,6 +15,9 @@ namespace IcebreakerRoguelite.POC
         [SerializeField, Tooltip("F8 POC 테스트 자원 지급에 사용할 6종 자원 목록입니다.")]
         private IceWorldGenerationConfig _worldConfig;
 
+        [SerializeField, Tooltip("F7 POC 특수 화물 해동/전시 테스트에 사용할 카탈로그입니다.")]
+        private SpecialCargoCatalog _specialCargoCatalog;
+
         private readonly List<string> _cargoResourceIds = new();
         private int _selectedCargoIndex;
 
@@ -87,6 +90,11 @@ namespace IcebreakerRoguelite.POC
                 CargoCommandBus.TryDrop(SelectedCargoId, 1);
             }
 
+            if (keyboard.f7Key.wasPressedThisFrame)
+            {
+                GrantDebugSpecialCargo();
+            }
+
             if (keyboard.f8Key.wasPressedThisFrame)
             {
                 GrantDebugResources();
@@ -99,6 +107,46 @@ namespace IcebreakerRoguelite.POC
             }
         }
 
+
+        /// <summary>
+        /// POC 2/3 검증 시간을 줄이기 위해 카탈로그의 첫 거대 자원과 첫 전리품을 Frozen 처리 대기열에 지급한다.
+        /// </summary>
+        private void GrantDebugSpecialCargo()
+        {
+            if (_specialCargoCatalog?.Definitions == null)
+            {
+                return;
+            }
+
+            bool giantGranted = false;
+            bool trophyGranted = false;
+            for (int i = 0; i < _specialCargoCatalog.Definitions.Count; i++)
+            {
+                SpecialCargoDefinition definition = _specialCargoCatalog.Definitions[i];
+                if (definition == null)
+                {
+                    continue;
+                }
+
+                if (!giantGranted && definition.Kind == SpecialCargoKind.GiantResource)
+                {
+                    ProgressionRuntime.AddFrozenSpecialCargo(definition.Id, definition.Kind, 1);
+                    giantGranted = true;
+                }
+                else if (!trophyGranted && definition.Kind == SpecialCargoKind.Trophy)
+                {
+                    ProgressionRuntime.AddFrozenSpecialCargo(definition.Id, definition.Kind, 1);
+                    trophyGranted = true;
+                }
+
+                if (giantGranted && trophyGranted)
+                {
+                    break;
+                }
+            }
+
+            GameplayEvents.RaisePocMessage("F7 테스트: Frozen 거대 자원/전리품을 기지 처리 대기열에 지급했습니다.");
+        }
 
         /// <summary>
         /// 업그레이드 검증 시간을 줄이기 위해 6종 POC 자원을 테스트 수량만큼 기지 창고에 지급한다.
@@ -149,7 +197,28 @@ namespace IcebreakerRoguelite.POC
             }
 
             _selectedCargoIndex = (_selectedCargoIndex + direction + _cargoResourceIds.Count) % _cargoResourceIds.Count;
-            GameplayEvents.RaisePocMessage($"버릴 자원 선택: {SelectedCargoId} / Backspace: 1개 버리기");
+            GameplayEvents.RaisePocMessage($"버릴 화물 선택: {ResolveCargoDisplayName(SelectedCargoId)} / Backspace: 1개 버리기");
+        }
+
+        /// <summary>
+        /// 일반 자원과 특수 화물 카탈로그를 순서대로 조회해 선택 화물의 표시 이름을 반환한다.
+        /// </summary>
+        private string ResolveCargoDisplayName(string cargoId)
+        {
+            if (_worldConfig?.Resources != null)
+            {
+                for (int i = 0; i < _worldConfig.Resources.Count; i++)
+                {
+                    ResourceDefinition resource = _worldConfig.Resources[i];
+                    if (resource != null && string.Equals(resource.Id, cargoId, System.StringComparison.Ordinal))
+                    {
+                        return resource.DisplayName;
+                    }
+                }
+            }
+
+            SpecialCargoDefinition special = _specialCargoCatalog != null ? _specialCargoCatalog.FindById(cargoId) : null;
+            return special != null ? special.DisplayName : cargoId;
         }
     }
 }

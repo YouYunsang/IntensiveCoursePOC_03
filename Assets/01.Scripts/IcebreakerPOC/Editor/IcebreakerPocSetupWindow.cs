@@ -48,6 +48,10 @@ namespace IcebreakerRoguelite.POC.Editor
             Tile[] iceTiles = CreateIceTiles(squareSprite, iceTiers);
             ResourceDefinition[] resources = CreateResources();
             ResourceDefinition fuelResource = CreateFuelResource();
+            SpecialCargoDefinition[] specialCargoDefinitions = CreateSpecialCargoDefinitions(resources);
+            SpecialCargoCatalog specialCargoCatalog = CreateSpecialCargoCatalog(specialCargoDefinitions);
+            SpecialDiscoveryConfig specialDiscoveryConfig = CreateSpecialDiscoveryConfig();
+            BaseProcessingConfig baseProcessingConfig = CreateBaseProcessingConfig();
 
             ShipMovementConfig movementConfig = CreateMovementConfig();
             BreakerConfig breakerConfig = CreateBreakerConfig();
@@ -74,7 +78,10 @@ namespace IcebreakerRoguelite.POC.Editor
                 feedbackConfig,
                 worldConfig,
                 upgradeCatalog,
-                fuelResource);
+                fuelResource,
+                specialCargoCatalog,
+                specialDiscoveryConfig,
+                baseProcessingConfig);
 
             // Scene 생성 직후 Scripting Define 변경으로 Assembly Reload가 발생하면 새 씬 직렬화가 흔들릴 수 있으므로
             // DOTween 통합은 별도 메뉴에서 명시적으로 활성화한다.
@@ -297,6 +304,131 @@ namespace IcebreakerRoguelite.POC.Editor
             serialized.ApplyModifiedPropertiesWithoutUndo();
             EditorUtility.SetDirty(asset);
             return asset;
+        }
+
+        /// <summary>
+        /// POC 2/3 검증용 거대 자원 2종과 전리품 2종을 데이터 중심 placeholder로 생성한다.
+        /// </summary>
+        private static SpecialCargoDefinition[] CreateSpecialCargoDefinitions(IReadOnlyList<ResourceDefinition> resources)
+        {
+            GiantResourceDefinition giantOne = GetOrCreateAsset<GiantResourceDefinition>($"{DATA_ROOT}/GiantResource_01.asset");
+            SerializedObject giantOneSerialized = new(giantOne);
+            giantOneSerialized.FindProperty("_id").stringValue = "giant_resource_01";
+            giantOneSerialized.FindProperty("_displayName").stringValue = "Compressed Crystal Core";
+            giantOneSerialized.FindProperty("_debugColor").colorValue = new Color(0.4f, 0.85f, 1f, 1f);
+            giantOneSerialized.FindProperty("_unitWeight").floatValue = 18f;
+            giantOneSerialized.FindProperty("_minimumSpawnDistance").floatValue = 55f;
+            giantOneSerialized.FindProperty("_spawnWeight").floatValue = 1.2f;
+            giantOneSerialized.FindProperty("_iceTier").intValue = 2;
+            giantOneSerialized.FindProperty("_baseSaleValue").intValue = 0;
+            giantOneSerialized.FindProperty("_subjectColor").colorValue = new Color(0.25f, 0.85f, 1f, 1f);
+            giantOneSerialized.FindProperty("_outputResource").objectReferenceValue = resources != null && resources.Count > 3 ? resources[3] : null;
+            giantOneSerialized.FindProperty("_baseYieldAmount").intValue = 22;
+            giantOneSerialized.ApplyModifiedPropertiesWithoutUndo();
+            EditorUtility.SetDirty(giantOne);
+
+            GiantResourceDefinition giantTwo = GetOrCreateAsset<GiantResourceDefinition>($"{DATA_ROOT}/GiantResource_02.asset");
+            SerializedObject giantTwoSerialized = new(giantTwo);
+            giantTwoSerialized.FindProperty("_id").stringValue = "giant_resource_02";
+            giantTwoSerialized.FindProperty("_displayName").stringValue = "Ancient Mineral Mass";
+            giantTwoSerialized.FindProperty("_debugColor").colorValue = new Color(0.95f, 0.4f, 0.7f, 1f);
+            giantTwoSerialized.FindProperty("_unitWeight").floatValue = 24f;
+            giantTwoSerialized.FindProperty("_minimumSpawnDistance").floatValue = 140f;
+            giantTwoSerialized.FindProperty("_spawnWeight").floatValue = 0.65f;
+            giantTwoSerialized.FindProperty("_iceTier").intValue = 4;
+            giantTwoSerialized.FindProperty("_baseSaleValue").intValue = 0;
+            giantTwoSerialized.FindProperty("_subjectColor").colorValue = new Color(1f, 0.28f, 0.62f, 1f);
+            giantTwoSerialized.FindProperty("_outputResource").objectReferenceValue = resources != null && resources.Count > 5 ? resources[5] : null;
+            giantTwoSerialized.FindProperty("_baseYieldAmount").intValue = 34;
+            giantTwoSerialized.ApplyModifiedPropertiesWithoutUndo();
+            EditorUtility.SetDirty(giantTwo);
+
+            TrophyDefinition mammoth = GetOrCreateAsset<TrophyDefinition>($"{DATA_ROOT}/Trophy_Mammoth.asset");
+            SerializedObject mammothSerialized = new(mammoth);
+            mammothSerialized.FindProperty("_id").stringValue = "trophy_mammoth";
+            mammothSerialized.FindProperty("_displayName").stringValue = "Frozen Mammoth";
+            mammothSerialized.FindProperty("_debugColor").colorValue = new Color(0.86f, 0.66f, 0.42f, 1f);
+            mammothSerialized.FindProperty("_unitWeight").floatValue = 20f;
+            mammothSerialized.FindProperty("_minimumSpawnDistance").floatValue = 85f;
+            mammothSerialized.FindProperty("_spawnWeight").floatValue = 0.9f;
+            mammothSerialized.FindProperty("_iceTier").intValue = 3;
+            mammothSerialized.FindProperty("_baseSaleValue").intValue = 160;
+            mammothSerialized.FindProperty("_subjectColor").colorValue = new Color(0.72f, 0.47f, 0.28f, 1f);
+            mammothSerialized.FindProperty("_goldPerRun").intValue = 24;
+            mammothSerialized.ApplyModifiedPropertiesWithoutUndo();
+            EditorUtility.SetDirty(mammoth);
+
+            TrophyDefinition relic = GetOrCreateAsset<TrophyDefinition>($"{DATA_ROOT}/Trophy_Relic.asset");
+            SerializedObject relicSerialized = new(relic);
+            relicSerialized.FindProperty("_id").stringValue = "trophy_ancient_relic";
+            relicSerialized.FindProperty("_displayName").stringValue = "Ancient Expedition Relic";
+            relicSerialized.FindProperty("_debugColor").colorValue = new Color(0.55f, 1f, 0.82f, 1f);
+            relicSerialized.FindProperty("_unitWeight").floatValue = 13f;
+            relicSerialized.FindProperty("_minimumSpawnDistance").floatValue = 160f;
+            relicSerialized.FindProperty("_spawnWeight").floatValue = 0.55f;
+            relicSerialized.FindProperty("_iceTier").intValue = 4;
+            relicSerialized.FindProperty("_baseSaleValue").intValue = 260;
+            relicSerialized.FindProperty("_subjectColor").colorValue = new Color(0.28f, 0.95f, 0.68f, 1f);
+            relicSerialized.FindProperty("_goldPerRun").intValue = 40;
+            relicSerialized.ApplyModifiedPropertiesWithoutUndo();
+            EditorUtility.SetDirty(relic);
+
+            return new SpecialCargoDefinition[] { giantOne, giantTwo, mammoth, relic };
+        }
+
+        /// <summary>
+        /// 필드 생성/세이브/기지 처리가 공통으로 사용할 특수 화물 카탈로그를 생성한다.
+        /// </summary>
+        private static SpecialCargoCatalog CreateSpecialCargoCatalog(IReadOnlyList<SpecialCargoDefinition> definitions)
+        {
+            SpecialCargoCatalog catalog = GetOrCreateAsset<SpecialCargoCatalog>($"{DATA_ROOT}/SpecialCargoCatalog.asset");
+            SerializedObject serialized = new(catalog);
+            SerializedProperty list = serialized.FindProperty("_definitions");
+            list.arraySize = definitions != null ? definitions.Count : 0;
+            for (int i = 0; i < list.arraySize; i++)
+            {
+                list.GetArrayElementAtIndex(i).objectReferenceValue = definitions[i];
+            }
+
+            serialized.ApplyModifiedPropertiesWithoutUndo();
+            EditorUtility.SetDirty(catalog);
+            return catalog;
+        }
+
+        /// <summary>
+        /// 특수 발견물의 희귀 생성 확률과 해방 후 자원선 회수 속도를 생성한다.
+        /// </summary>
+        private static SpecialDiscoveryConfig CreateSpecialDiscoveryConfig()
+        {
+            SpecialDiscoveryConfig config = GetOrCreateAsset<SpecialDiscoveryConfig>($"{DATA_ROOT}/SpecialDiscoveryConfig.asset");
+            SerializedObject serialized = new(config);
+            serialized.FindProperty("_spawnChancePerChunk").floatValue = 0.12f;
+            serialized.FindProperty("_encasedRadius").floatValue = 1.6f;
+            serialized.FindProperty("_iceDurabilityMultiplier").floatValue = 1.35f;
+            serialized.FindProperty("_pickupMoveSpeed").floatValue = 7.5f;
+            serialized.FindProperty("_storeDistance").floatValue = 0.35f;
+            serialized.ApplyModifiedPropertiesWithoutUndo();
+            EditorUtility.SetDirty(config);
+            return config;
+        }
+
+        /// <summary>
+        /// 해동 브러시, 과열 손실, 드릴 작업 감각을 조절하는 POC 작업 설정을 생성한다.
+        /// </summary>
+        private static BaseProcessingConfig CreateBaseProcessingConfig()
+        {
+            BaseProcessingConfig config = GetOrCreateAsset<BaseProcessingConfig>($"{DATA_ROOT}/BaseProcessingConfig.asset");
+            SerializedObject serialized = new(config);
+            serialized.FindProperty("_columns").intValue = 14;
+            serialized.FindProperty("_rows").intValue = 10;
+            serialized.FindProperty("_thawSecondsPerCell").floatValue = 0.18f;
+            serialized.FindProperty("_flameBrushRadiusCells").floatValue = 1.45f;
+            serialized.FindProperty("_overheatDamagePerSecond").floatValue = 0.45f;
+            serialized.FindProperty("_drillSecondsPerCell").floatValue = 0.13f;
+            serialized.FindProperty("_drillBrushRadiusCells").floatValue = 0.8f;
+            serialized.ApplyModifiedPropertiesWithoutUndo();
+            EditorUtility.SetDirty(config);
+            return config;
         }
 
         /// <summary>
@@ -557,17 +689,20 @@ namespace IcebreakerRoguelite.POC.Editor
             FeedbackConfig feedbackConfig,
             IceWorldGenerationConfig worldConfig,
             UpgradeCatalog upgradeCatalog,
-            ResourceDefinition fuelResource)
+            ResourceDefinition fuelResource,
+            SpecialCargoCatalog specialCargoCatalog,
+            SpecialDiscoveryConfig specialDiscoveryConfig,
+            BaseProcessingConfig baseProcessingConfig)
         {
             Scene scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
-            CreateSystems(circleSprite, fuelConfig, cargoConfig, runConfig, upgradeCatalog, fuelResource, worldConfig);
-            CreateWorld(squareSprite, worldConfig);
+            CreateSystems(circleSprite, fuelConfig, cargoConfig, runConfig, upgradeCatalog, fuelResource, worldConfig, specialCargoCatalog);
+            CreateWorld(squareSprite, circleSprite, worldConfig, specialCargoCatalog, specialDiscoveryConfig);
             CreatePlayer(squareSprite, movementConfig, breakerConfig, fuelConfig, cargoConfig, radarConfig, runConfig);
             CreateCargoShip(squareSprite, cargoConfig);
             CreateReturnZone(circleSprite, runConfig);
             CreateCamera(feedbackConfig);
             CreateEventSystem();
-            CreateHud(worldConfig, fuelConfig, breakerConfig, cargoConfig, upgradeCatalog, circleSprite);
+            CreateHud(worldConfig, fuelConfig, breakerConfig, cargoConfig, upgradeCatalog, specialCargoCatalog, baseProcessingConfig, circleSprite);
 
             EditorSceneManager.MarkSceneDirty(scene);
             if (!EditorSceneManager.SaveScene(scene, SCENE_PATH))
@@ -586,7 +721,10 @@ namespace IcebreakerRoguelite.POC.Editor
                 upgradeCatalog,
                 fuelConfig,
                 breakerConfig,
-                cargoConfig);
+                cargoConfig,
+                specialCargoCatalog,
+                specialDiscoveryConfig,
+                baseProcessingConfig);
             EditorSceneManager.MarkSceneDirty(reloadedScene);
             if (!EditorSceneManager.SaveScene(reloadedScene, SCENE_PATH))
             {
@@ -594,7 +732,7 @@ namespace IcebreakerRoguelite.POC.Editor
             }
 
             Scene verifiedScene = EditorSceneManager.OpenScene(SCENE_PATH, OpenSceneMode.Single);
-            ValidateCriticalSceneReferences(verifiedScene, runConfig, worldConfig, feedbackConfig, upgradeCatalog, fuelConfig, breakerConfig, cargoConfig);
+            ValidateCriticalSceneReferences(verifiedScene, runConfig, worldConfig, feedbackConfig, upgradeCatalog, fuelConfig, breakerConfig, cargoConfig, specialCargoCatalog, specialDiscoveryConfig, baseProcessingConfig);
             ValidateVisualSceneState(verifiedScene);
             EnsureSceneInBuildSettings(SCENE_PATH);
         }
@@ -602,7 +740,7 @@ namespace IcebreakerRoguelite.POC.Editor
         /// <summary>
         /// 런 상태, 업그레이드, 키 입력, 연료 드롭, 자원 풀 시스템을 씬 루트에 생성한다.
         /// </summary>
-        private static void CreateSystems(Sprite circleSprite, FuelConfig fuelConfig, CargoConfig cargoConfig, RunConfig runConfig, UpgradeCatalog upgradeCatalog, ResourceDefinition fuelResource, IceWorldGenerationConfig worldConfig)
+        private static void CreateSystems(Sprite circleSprite, FuelConfig fuelConfig, CargoConfig cargoConfig, RunConfig runConfig, UpgradeCatalog upgradeCatalog, ResourceDefinition fuelResource, IceWorldGenerationConfig worldConfig, SpecialCargoCatalog specialCargoCatalog)
         {
             GameObject systems = new("_Systems");
 
@@ -615,6 +753,10 @@ namespace IcebreakerRoguelite.POC.Editor
 
             PocKeyboardCommands keyboardCommands = systems.AddComponent<PocKeyboardCommands>();
             SetReference(keyboardCommands, "_worldConfig", worldConfig);
+            SetReference(keyboardCommands, "_specialCargoCatalog", specialCargoCatalog);
+
+            TrophyIncomeService trophyIncomeService = systems.AddComponent<TrophyIncomeService>();
+            SetReference(trophyIncomeService, "_catalog", specialCargoCatalog);
 
             FuelDropSpawner fuelDropSpawner = systems.AddComponent<FuelDropSpawner>();
             SetReference(fuelDropSpawner, "_fuelConfig", fuelConfig);
@@ -628,7 +770,7 @@ namespace IcebreakerRoguelite.POC.Editor
         /// <summary>
         /// 청크 스트리밍 Tilemap + 대형 자원 빙하 혼합 월드 생성기를 만든다.
         /// </summary>
-        private static void CreateWorld(Sprite largeIceSprite, IceWorldGenerationConfig worldConfig)
+        private static void CreateWorld(Sprite largeIceSprite, Sprite specialPickupSprite, IceWorldGenerationConfig worldConfig, SpecialCargoCatalog specialCargoCatalog, SpecialDiscoveryConfig specialDiscoveryConfig)
         {
             GameObject world = new("IceWorld");
             Grid grid = world.AddComponent<Grid>();
@@ -636,6 +778,9 @@ namespace IcebreakerRoguelite.POC.Editor
             IceWorldGenerator generator = world.AddComponent<IceWorldGenerator>();
             SetReference(generator, "_config", worldConfig);
             SetReference(generator, "_largeIceSprite", largeIceSprite);
+            SetReference(generator, "_specialPickupSprite", specialPickupSprite);
+            SetReference(generator, "_specialCargoCatalog", specialCargoCatalog);
+            SetReference(generator, "_specialDiscoveryConfig", specialDiscoveryConfig);
             SetReference(generator, "_grid", grid);
         }
 
@@ -798,9 +943,11 @@ namespace IcebreakerRoguelite.POC.Editor
             BreakerConfig breakerConfig,
             CargoConfig cargoConfig,
             UpgradeCatalog upgradeCatalog,
+            SpecialCargoCatalog specialCargoCatalog,
+            BaseProcessingConfig baseProcessingConfig,
             Sprite radarBackgroundSprite)
         {
-            GameObject canvasObject = new("POC_UI", typeof(RectTransform), typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster), typeof(BaseMenuViewModel), typeof(ExplorationHudViewModel));
+            GameObject canvasObject = new("POC_UI", typeof(RectTransform), typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster), typeof(BaseMenuViewModel), typeof(BaseOperationsViewModel), typeof(BaseProcessingViewModel), typeof(ExplorationHudViewModel));
             Canvas canvas = canvasObject.GetComponent<Canvas>();
             canvas.renderMode = RenderMode.ScreenSpaceOverlay;
             CanvasScaler scaler = canvasObject.GetComponent<CanvasScaler>();
@@ -815,12 +962,22 @@ namespace IcebreakerRoguelite.POC.Editor
             SetReference(baseMenuViewModel, "_breakerConfig", breakerConfig);
             SetReference(baseMenuViewModel, "_cargoConfig", cargoConfig);
 
+            BaseOperationsViewModel baseOperationsViewModel = canvasObject.GetComponent<BaseOperationsViewModel>();
+            SetReference(baseOperationsViewModel, "_catalog", specialCargoCatalog);
+
+            BaseProcessingViewModel baseProcessingViewModel = canvasObject.GetComponent<BaseProcessingViewModel>();
+            SetReference(baseProcessingViewModel, "_catalog", specialCargoCatalog);
+            SetReference(baseProcessingViewModel, "_config", baseProcessingConfig);
+
             ExplorationHudViewModel explorationViewModel = canvasObject.GetComponent<ExplorationHudViewModel>();
             SetReference(explorationViewModel, "_worldConfig", worldConfig);
+            SetReference(explorationViewModel, "_specialCargoCatalog", specialCargoCatalog);
 
             CreateBaseMenu(canvasObject.transform);
+            CreateBaseOperationsPanel(canvasObject.transform);
             CreateExplorationHud(canvasObject.transform);
             CreateRadar(canvasObject.transform, radarBackgroundSprite);
+            CreateProcessingOverlay(canvasObject.transform);
         }
 
         /// <summary>
@@ -834,7 +991,7 @@ namespace IcebreakerRoguelite.POC.Editor
             Color buttonColor = new(0.08f, 0.52f, 0.56f, 1f);
             Color mutedButtonColor = new(0.18f, 0.25f, 0.28f, 1f);
 
-            GameObject root = CreateUiPanel(canvasTransform, "BaseMenu", new Vector2(0.5f, 0.5f), new Vector2(1040f, 920f), Vector2.zero, panelColor);
+            GameObject root = CreateUiPanel(canvasTransform, "BaseMenu", new Vector2(0f, 0.5f), new Vector2(1000f, 920f), new Vector2(30f, 0f), panelColor, new Vector2(0f, 0.5f));
             CanvasGroup group = root.AddComponent<CanvasGroup>();
             group.alpha = 1f;
             root.AddComponent<BaseMenuRootView>();
@@ -862,6 +1019,85 @@ namespace IcebreakerRoguelite.POC.Editor
             Button departButton = CreateUiButton(root.transform, "DepartButton", new Vector2(325f, -420f), new Vector2(270f, 76f), buttonColor, mutedButtonColor);
             departButton.gameObject.AddComponent<DepartButtonView>();
             CreateUiText(departButton.transform, "Label", "DEPART", Vector2.zero, new Vector2(250f, 68f), 30, TextAnchor.MiddleCenter, Color.white);
+        }
+
+        /// <summary>
+        /// 얼어붙은 특수 화물 선택, 해동 진입, 전리품 전시/창고 교체/판매를 한 패널에 구성한다.
+        /// </summary>
+        private static void CreateBaseOperationsPanel(Transform canvasTransform)
+        {
+            Color panelColor = new(0.025f, 0.045f, 0.065f, 0.96f);
+            Color cardColor = new(0.055f, 0.085f, 0.11f, 0.98f);
+            Color accentColor = new(0.1f, 0.92f, 0.9f, 1f);
+            Color buttonColor = new(0.08f, 0.52f, 0.56f, 1f);
+            Color destructiveColor = new(0.62f, 0.28f, 0.2f, 1f);
+            Color disabledColor = new(0.18f, 0.25f, 0.28f, 1f);
+
+            GameObject root = CreateUiPanel(canvasTransform, "BaseOperations", new Vector2(1f, 0.5f), new Vector2(820f, 920f), new Vector2(-30f, 0f), panelColor, new Vector2(1f, 0.5f));
+            CanvasGroup group = root.AddComponent<CanvasGroup>();
+            group.alpha = 1f;
+            root.AddComponent<BaseOperationsRootView>();
+            Outline outline = root.AddComponent<Outline>();
+            outline.effectColor = new Color(0.1f, 0.92f, 0.9f, 0.7f);
+            outline.effectDistance = new Vector2(2f, -2f);
+
+            CreateUiText(root.transform, "Title", "BASE OPERATIONS", new Vector2(0f, 390f), new Vector2(720f, 60f), 36, TextAnchor.MiddleLeft, Color.white);
+            Text gold = CreateUiText(root.transform, "Gold", string.Empty, new Vector2(250f, 390f), new Vector2(220f, 52f), 25, TextAnchor.MiddleRight, new Color(0.95f, 0.76f, 0.2f, 1f));
+            AddBaseOperationsTextView(gold, BaseOperationsTextField.Gold);
+
+            GameObject frozenCard = CreateUiPanel(root.transform, "FrozenCargoCard", new Vector2(0.5f, 0.5f), new Vector2(720f, 220f), new Vector2(0f, 235f), cardColor);
+            CreateUiText(frozenCard.transform, "Label", "THAW BAY QUEUE", new Vector2(-215f, 78f), new Vector2(260f, 34f), 22, TextAnchor.MiddleLeft, accentColor);
+            Text frozenText = CreateUiText(frozenCard.transform, "FrozenText", string.Empty, new Vector2(-55f, 18f), new Vector2(580f, 100f), 18, TextAnchor.MiddleLeft, Color.white);
+            AddBaseOperationsTextView(frozenText, BaseOperationsTextField.FrozenCargo);
+            Button frozenPrev = CreateUiButton(frozenCard.transform, "FrozenPrevious", new Vector2(-260f, -78f), new Vector2(120f, 46f), buttonColor, disabledColor);
+            AddBaseOperationsButton(frozenPrev, BaseOperationsAction.FrozenPrevious, "< PREV");
+            Button frozenNext = CreateUiButton(frozenCard.transform, "FrozenNext", new Vector2(-125f, -78f), new Vector2(120f, 46f), buttonColor, disabledColor);
+            AddBaseOperationsButton(frozenNext, BaseOperationsAction.FrozenNext, "NEXT >");
+            Button process = CreateUiButton(frozenCard.transform, "ProcessSelected", new Vector2(205f, -78f), new Vector2(260f, 52f), buttonColor, disabledColor);
+            AddBaseOperationsButton(process, BaseOperationsAction.ProcessSelected, "THAW SELECTED");
+
+            GameObject displayCard = CreateUiPanel(root.transform, "TrophyDisplayCard", new Vector2(0.5f, 0.5f), new Vector2(720f, 200f), new Vector2(0f, 5f), cardColor);
+            CreateUiText(displayCard.transform, "Label", "TROPHY DISPLAY", new Vector2(-215f, 72f), new Vector2(260f, 34f), 22, TextAnchor.MiddleLeft, accentColor);
+            Text displayText = CreateUiText(displayCard.transform, "DisplayText", string.Empty, new Vector2(-60f, 10f), new Vector2(580f, 95f), 18, TextAnchor.MiddleLeft, Color.white);
+            AddBaseOperationsTextView(displayText, BaseOperationsTextField.Display);
+            Button typePrev = CreateUiButton(displayCard.transform, "TrophyTypePrevious", new Vector2(-205f, -72f), new Vector2(150f, 44f), buttonColor, disabledColor);
+            AddBaseOperationsButton(typePrev, BaseOperationsAction.TrophyTypePrevious, "< TYPE");
+            Button typeNext = CreateUiButton(displayCard.transform, "TrophyTypeNext", new Vector2(-40f, -72f), new Vector2(150f, 44f), buttonColor, disabledColor);
+            AddBaseOperationsButton(typeNext, BaseOperationsAction.TrophyTypeNext, "TYPE >");
+
+            GameObject warehouseCard = CreateUiPanel(root.transform, "WarehouseCard", new Vector2(0.5f, 0.5f), new Vector2(720f, 260f), new Vector2(0f, -235f), cardColor);
+            CreateUiText(warehouseCard.transform, "Label", "TROPHY WAREHOUSE", new Vector2(-200f, 102f), new Vector2(300f, 34f), 22, TextAnchor.MiddleLeft, accentColor);
+            Text warehouseText = CreateUiText(warehouseCard.transform, "WarehouseText", string.Empty, new Vector2(-55f, 35f), new Vector2(580f, 100f), 18, TextAnchor.MiddleLeft, Color.white);
+            AddBaseOperationsTextView(warehouseText, BaseOperationsTextField.Warehouse);
+            Button copyPrev = CreateUiButton(warehouseCard.transform, "WarehousePrevious", new Vector2(-260f, -52f), new Vector2(120f, 44f), buttonColor, disabledColor);
+            AddBaseOperationsButton(copyPrev, BaseOperationsAction.WarehousePrevious, "< COPY");
+            Button copyNext = CreateUiButton(warehouseCard.transform, "WarehouseNext", new Vector2(-125f, -52f), new Vector2(120f, 44f), buttonColor, disabledColor);
+            AddBaseOperationsButton(copyNext, BaseOperationsAction.WarehouseNext, "COPY >");
+            Button swap = CreateUiButton(warehouseCard.transform, "SwapDisplay", new Vector2(120f, -52f), new Vector2(190f, 44f), buttonColor, disabledColor);
+            AddBaseOperationsButton(swap, BaseOperationsAction.SwapDisplay, "SWAP DISPLAY");
+            Button sell = CreateUiButton(warehouseCard.transform, "SellWarehouse", new Vector2(240f, -105f), new Vector2(260f, 44f), destructiveColor, disabledColor);
+            AddBaseOperationsButton(sell, BaseOperationsAction.SellWarehouse, "SELL SELECTED COPY");
+
+            CreateUiText(root.transform, "Hint", "Displayed trophies generate Gold after every run. Damaged trophies produce and sell for less.", new Vector2(0f, -410f), new Vector2(720f, 54f), 17, TextAnchor.MiddleLeft, new Color(0.72f, 0.82f, 0.86f, 1f));
+        }
+
+        /// <summary>
+        /// 특수 화물 패널 Text에 표시 필드 View를 연결한다.
+        /// </summary>
+        private static void AddBaseOperationsTextView(Text text, BaseOperationsTextField field)
+        {
+            BaseOperationsTextView view = text.gameObject.AddComponent<BaseOperationsTextView>();
+            SetEnum(view, "_field", (int)field);
+        }
+
+        /// <summary>
+        /// 특수 화물 패널 Button에 동작 View와 고정 라벨을 연결한다.
+        /// </summary>
+        private static void AddBaseOperationsButton(Button button, BaseOperationsAction action, string label)
+        {
+            BaseOperationsButtonView view = button.gameObject.AddComponent<BaseOperationsButtonView>();
+            SetEnum(view, "_action", (int)action);
+            CreateUiText(button.transform, "Label", label, Vector2.zero, button.GetComponent<RectTransform>().sizeDelta - new Vector2(10f, 6f), 16, TextAnchor.MiddleCenter, Color.white);
         }
 
         /// <summary>
@@ -958,6 +1194,62 @@ namespace IcebreakerRoguelite.POC.Editor
             Text value = CreateUiText(parent, $"{label}Value", string.Empty, position + new Vector2(40f, -11f), new Vector2(300f, 28f), 17, TextAnchor.MiddleRight, Color.white);
             HudMeterTextView valueView = value.gameObject.AddComponent<HudMeterTextView>();
             SetEnum(valueView, "_meterType", (int)type);
+        }
+
+        /// <summary>
+        /// 기지에서 특수 화물을 마우스로 해동/드릴 처리하는 전체 화면 작업 오버레이를 생성한다.
+        /// </summary>
+        private static void CreateProcessingOverlay(Transform canvasTransform)
+        {
+            GameObject root = new("ProcessingOverlay", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image), typeof(CanvasGroup), typeof(ProcessingRootView));
+            RectTransform rootRect = root.GetComponent<RectTransform>();
+            rootRect.SetParent(canvasTransform, false);
+            StretchRect(rootRect);
+            Image background = root.GetComponent<Image>();
+            background.color = new Color(0.005f, 0.015f, 0.025f, 0.97f);
+            background.raycastTarget = true;
+            CanvasGroup group = root.GetComponent<CanvasGroup>();
+            group.alpha = 0f;
+            group.interactable = false;
+            group.blocksRaycasts = false;
+
+            Text title = CreateUiText(root.transform, "Title", string.Empty, new Vector2(-180f, 445f), new Vector2(1120f, 70f), 38, TextAnchor.MiddleLeft, new Color(0.2f, 0.95f, 0.9f, 1f));
+            AddProcessingTextView(title, ProcessingTextField.Title);
+            Text instruction = CreateUiText(root.transform, "Instruction", string.Empty, new Vector2(-70f, 385f), new Vector2(1340f, 62f), 20, TextAnchor.MiddleLeft, new Color(0.88f, 0.9f, 0.92f, 1f));
+            AddProcessingTextView(instruction, ProcessingTextField.Instruction);
+
+            GameObject workArea = new("WorkArea", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image), typeof(ProcessingGridView));
+            RectTransform workRect = workArea.GetComponent<RectTransform>();
+            workRect.SetParent(root.transform, false);
+            workRect.anchorMin = new Vector2(0.5f, 0.5f);
+            workRect.anchorMax = new Vector2(0.5f, 0.5f);
+            workRect.pivot = new Vector2(0.5f, 0.5f);
+            workRect.anchoredPosition = new Vector2(0f, 5f);
+            workRect.sizeDelta = new Vector2(1120f, 650f);
+            Image workBackground = workArea.GetComponent<Image>();
+            workBackground.color = new Color(0.05f, 0.08f, 0.1f, 1f);
+            workBackground.raycastTarget = true;
+            Outline workOutline = workArea.AddComponent<Outline>();
+            workOutline.effectColor = new Color(0.1f, 0.92f, 0.9f, 0.8f);
+            workOutline.effectDistance = new Vector2(3f, -3f);
+
+            Text progress = CreateUiText(root.transform, "Progress", string.Empty, new Vector2(-300f, -365f), new Vector2(560f, 54f), 24, TextAnchor.MiddleLeft, Color.white);
+            AddProcessingTextView(progress, ProcessingTextField.Progress);
+            Text quality = CreateUiText(root.transform, "Quality", string.Empty, new Vector2(285f, -365f), new Vector2(560f, 54f), 24, TextAnchor.MiddleRight, new Color(0.95f, 0.76f, 0.2f, 1f));
+            AddProcessingTextView(quality, ProcessingTextField.Quality);
+
+            Button cancel = CreateUiButton(root.transform, "CancelWork", new Vector2(750f, 445f), new Vector2(230f, 58f), new Color(0.48f, 0.22f, 0.2f, 1f), new Color(0.2f, 0.2f, 0.2f, 1f));
+            cancel.gameObject.AddComponent<ProcessingCancelButtonView>();
+            CreateUiText(cancel.transform, "Label", "CANCEL WORK", Vector2.zero, new Vector2(215f, 50f), 18, TextAnchor.MiddleCenter, Color.white);
+        }
+
+        /// <summary>
+        /// 작업 오버레이 Text에 표시 필드 View를 연결한다.
+        /// </summary>
+        private static void AddProcessingTextView(Text text, ProcessingTextField field)
+        {
+            ProcessingTextView view = text.gameObject.AddComponent<ProcessingTextView>();
+            SetEnum(view, "_field", (int)field);
         }
 
         /// <summary>
@@ -1090,11 +1382,17 @@ namespace IcebreakerRoguelite.POC.Editor
             UpgradeCatalog upgradeCatalog,
             FuelConfig fuelConfig,
             BreakerConfig breakerConfig,
-            CargoConfig cargoConfig)
+            CargoConfig cargoConfig,
+            SpecialCargoCatalog specialCargoCatalog,
+            SpecialDiscoveryConfig specialDiscoveryConfig,
+            BaseProcessingConfig baseProcessingConfig)
         {
             SetReference(FindSceneComponent<RunManager>(scene), "_config", runConfig);
-            SetReference(FindSceneComponent<PocKeyboardCommands>(scene), "_worldConfig", worldConfig);
+            PocKeyboardCommands keyboardCommands = FindSceneComponent<PocKeyboardCommands>(scene);
+            SetReference(keyboardCommands, "_worldConfig", worldConfig);
+            SetReference(keyboardCommands, "_specialCargoCatalog", specialCargoCatalog);
             SetReference(FindSceneComponent<UpgradeService>(scene), "_catalog", upgradeCatalog);
+            SetReference(FindSceneComponent<TrophyIncomeService>(scene), "_catalog", specialCargoCatalog);
             SetReference(FindSceneComponent<CameraRigController>(scene), "_config", feedbackConfig);
             SetReference(FindSceneComponent<CameraShakeFeedback>(scene), "_config", feedbackConfig);
 
@@ -1104,11 +1402,21 @@ namespace IcebreakerRoguelite.POC.Editor
             SetReference(baseMenu, "_fuelConfig", fuelConfig);
             SetReference(baseMenu, "_breakerConfig", breakerConfig);
             SetReference(baseMenu, "_cargoConfig", cargoConfig);
-            SetReference(FindSceneComponent<ExplorationHudViewModel>(scene), "_worldConfig", worldConfig);
+            BaseOperationsViewModel baseOperations = FindSceneComponent<BaseOperationsViewModel>(scene);
+            SetReference(baseOperations, "_catalog", specialCargoCatalog);
+            BaseProcessingViewModel processing = FindSceneComponent<BaseProcessingViewModel>(scene);
+            SetReference(processing, "_catalog", specialCargoCatalog);
+            SetReference(processing, "_config", baseProcessingConfig);
+            ExplorationHudViewModel exploration = FindSceneComponent<ExplorationHudViewModel>(scene);
+            SetReference(exploration, "_worldConfig", worldConfig);
+            SetReference(exploration, "_specialCargoCatalog", specialCargoCatalog);
 
             IceWorldGenerator worldGenerator = FindSceneComponent<IceWorldGenerator>(scene);
             SetReference(worldGenerator, "_config", worldConfig);
             SetReference(worldGenerator, "_largeIceSprite", squareSprite);
+            SetReference(worldGenerator, "_specialPickupSprite", circleSprite);
+            SetReference(worldGenerator, "_specialCargoCatalog", specialCargoCatalog);
+            SetReference(worldGenerator, "_specialDiscoveryConfig", specialDiscoveryConfig);
             SetReference(worldGenerator, "_grid", worldGenerator != null ? worldGenerator.GetComponent<Grid>() : null);
 
             ResourcePickupPool pickupPool = FindSceneComponent<ResourcePickupPool>(scene);
@@ -1187,6 +1495,16 @@ namespace IcebreakerRoguelite.POC.Editor
             {
                 throw new InvalidOperationException("Generated scene validation failed: ResourcePickupPool is missing.");
             }
+
+            if (FindSceneComponent<EventSystem>(scene) == null)
+            {
+                throw new InvalidOperationException("Generated scene validation failed: EventSystem is missing.");
+            }
+
+            if (FindSceneComponent<BaseOperationsRootView>(scene) == null || FindSceneComponent<ProcessingGridView>(scene) == null)
+            {
+                throw new InvalidOperationException("Generated scene validation failed: POC 2/3 base operations UI is incomplete.");
+            }
         }
 
         /// <summary>
@@ -1211,20 +1529,28 @@ namespace IcebreakerRoguelite.POC.Editor
         /// <summary>
         /// 씬 저장 직후 핵심 SO 참조가 실제 직렬화 상태에도 남아 있는지 검증하고 실패하면 생성 자체를 오류로 처리한다.
         /// </summary>
-        private static void ValidateCriticalSceneReferences(Scene scene, RunConfig runConfig, IceWorldGenerationConfig worldConfig, FeedbackConfig feedbackConfig, UpgradeCatalog upgradeCatalog, FuelConfig fuelConfig, BreakerConfig breakerConfig, CargoConfig cargoConfig)
+        private static void ValidateCriticalSceneReferences(Scene scene, RunConfig runConfig, IceWorldGenerationConfig worldConfig, FeedbackConfig feedbackConfig, UpgradeCatalog upgradeCatalog, FuelConfig fuelConfig, BreakerConfig breakerConfig, CargoConfig cargoConfig, SpecialCargoCatalog specialCargoCatalog, SpecialDiscoveryConfig specialDiscoveryConfig, BaseProcessingConfig baseProcessingConfig)
         {
             ValidateSerializedReference(FindSceneComponent<RunManager>(scene), "_config", runConfig, "RunManager.RunConfig");
             ValidateSerializedReference(FindSceneComponent<PocKeyboardCommands>(scene), "_worldConfig", worldConfig, "PocKeyboardCommands.WorldConfig");
+            ValidateSerializedReference(FindSceneComponent<PocKeyboardCommands>(scene), "_specialCargoCatalog", specialCargoCatalog, "PocKeyboardCommands.SpecialCargoCatalog");
             ValidateSerializedReference(FindSceneComponent<BaseMenuViewModel>(scene), "_upgradeCatalog", upgradeCatalog, "BaseMenuViewModel.UpgradeCatalog");
             ValidateSerializedReference(FindSceneComponent<BaseMenuViewModel>(scene), "_worldConfig", worldConfig, "BaseMenuViewModel.WorldConfig");
             ValidateSerializedReference(FindSceneComponent<BaseMenuViewModel>(scene), "_fuelConfig", fuelConfig, "BaseMenuViewModel.FuelConfig");
             ValidateSerializedReference(FindSceneComponent<BaseMenuViewModel>(scene), "_breakerConfig", breakerConfig, "BaseMenuViewModel.BreakerConfig");
             ValidateSerializedReference(FindSceneComponent<BaseMenuViewModel>(scene), "_cargoConfig", cargoConfig, "BaseMenuViewModel.CargoConfig");
             ValidateSerializedReference(FindSceneComponent<ExplorationHudViewModel>(scene), "_worldConfig", worldConfig, "ExplorationHudViewModel.WorldConfig");
+            ValidateSerializedReference(FindSceneComponent<ExplorationHudViewModel>(scene), "_specialCargoCatalog", specialCargoCatalog, "ExplorationHudViewModel.SpecialCargoCatalog");
+            ValidateSerializedReference(FindSceneComponent<BaseOperationsViewModel>(scene), "_catalog", specialCargoCatalog, "BaseOperationsViewModel.SpecialCargoCatalog");
+            ValidateSerializedReference(FindSceneComponent<BaseProcessingViewModel>(scene), "_catalog", specialCargoCatalog, "BaseProcessingViewModel.SpecialCargoCatalog");
+            ValidateSerializedReference(FindSceneComponent<BaseProcessingViewModel>(scene), "_config", baseProcessingConfig, "BaseProcessingViewModel.BaseProcessingConfig");
+            ValidateSerializedReference(FindSceneComponent<TrophyIncomeService>(scene), "_catalog", specialCargoCatalog, "TrophyIncomeService.SpecialCargoCatalog");
             ValidateSerializedReference(FindSceneComponent<UpgradeService>(scene), "_catalog", upgradeCatalog, "UpgradeService.UpgradeCatalog");
             ValidateSerializedReference(FindSceneComponent<CameraRigController>(scene), "_config", feedbackConfig, "CameraRigController.FeedbackConfig");
             ValidateSerializedReference(FindSceneComponent<CameraShakeFeedback>(scene), "_config", feedbackConfig, "CameraShakeFeedback.FeedbackConfig");
             ValidateSerializedReference(FindSceneComponent<IceWorldGenerator>(scene), "_config", worldConfig, "IceWorldGenerator.WorldConfig");
+            ValidateSerializedReference(FindSceneComponent<IceWorldGenerator>(scene), "_specialCargoCatalog", specialCargoCatalog, "IceWorldGenerator.SpecialCargoCatalog");
+            ValidateSerializedReference(FindSceneComponent<IceWorldGenerator>(scene), "_specialDiscoveryConfig", specialDiscoveryConfig, "IceWorldGenerator.SpecialDiscoveryConfig");
             ValidateSerializedReference(FindSceneComponent<ResourcePickupPool>(scene), "_cargoConfig", cargoConfig, "ResourcePickupPool.CargoConfig");
         }
 

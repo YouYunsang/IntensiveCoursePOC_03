@@ -1,0 +1,25 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ddf6ccfbf6d812d4ca42f5c3909f832d, type: 3}
+  m_Name: GiantResource_02
+  m_EditorClassIdentifier: Assembly-CSharp::IcebreakerRoguelite.POC.GiantResourceDefinition
+  _id: giant_resource_02
+  _displayName: Ancient Mineral Mass
+  _debugColor: {r: 0.95, g: 0.4, b: 0.7, a: 1}
+  _unitWeight: 24
+  _minimumSpawnDistance: 140
+  _spawnWeight: 0.65
+  _iceTier: 4
+  _baseSaleValue: 0
+  _subjectColor: {r: 1, g: 0.28, b: 0.62, a: 1}
+  _outputResource: {fileID: 11400000, guid: 74553a3c16b06ca4bad8c9455698e2c1, type: 2}
+  _baseYieldAmount: 34

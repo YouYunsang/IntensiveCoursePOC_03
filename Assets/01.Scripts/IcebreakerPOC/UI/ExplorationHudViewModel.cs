@@ -14,6 +14,9 @@ namespace IcebreakerRoguelite.POC
         [SerializeField, Tooltip("화물 자원 ID를 표시 이름으로 변환하는 POC 월드 데이터입니다.")]
         private IceWorldGenerationConfig _worldConfig;
 
+        [SerializeField, Tooltip("거대 자원/전리품 화물 ID를 표시 이름으로 변환하는 특수 화물 카탈로그입니다.")]
+        private SpecialCargoCatalog _specialCargoCatalog;
+
         // 화물 목록 문자열 생성 시 재사용해 GC를 줄인다.
         private readonly StringBuilder _builder = new(256);
         // 현재 런 상태를 HUD 가시성 및 상태 문구에 사용한다.
@@ -218,7 +221,8 @@ namespace IcebreakerRoguelite.POC
                 }
             }
 
-            return resourceId;
+            SpecialCargoDefinition specialCargo = _specialCargoCatalog != null ? _specialCargoCatalog.FindById(resourceId) : null;
+            return specialCargo != null ? specialCargo.DisplayName : resourceId;
         }
     }
 }

@@ -26,6 +26,36 @@ namespace IcebreakerRoguelite.POC
         CargoCapacity
     }
 
+
+    /// <summary>
+    /// 일반 자원과 구분되는 특수 화물의 처리 종류를 정의한다.
+    /// </summary>
+    public enum SpecialCargoKind
+    {
+        GiantResource,
+        Trophy
+    }
+
+    /// <summary>
+    /// 기지에 정산된 특수 화물의 영구 보관 상태를 정의한다.
+    /// </summary>
+    public enum SpecialCargoStorageState
+    {
+        Frozen,
+        Warehouse,
+        Displayed
+    }
+
+    /// <summary>
+    /// 기지 수작업 스테이션의 현재 작업 단계를 정의한다.
+    /// </summary>
+    public enum BaseProcessingMode
+    {
+        None,
+        Thawing,
+        Drilling
+    }
+
     /// <summary>
     /// 레이더에 표시되는 대상의 의미를 정의한다.
     /// </summary>
@@ -178,6 +208,29 @@ namespace IcebreakerRoguelite.POC
         public Vector2 NormalizedRelativePosition { get; }
         public RadarTargetCategory Category { get; }
         public RadarTargetPrecision Precision { get; }
+    }
+
+
+    /// <summary>
+    /// 세이브 내부 구현을 노출하지 않고 기지 시스템이 사용할 특수 화물 한 개의 읽기 전용 스냅샷이다.
+    /// </summary>
+    public sealed class SpecialCargoRecord
+    {
+        /// <summary>특수 화물 영구 상태를 불변 값으로 구성한다.</summary>
+        public SpecialCargoRecord(string instanceId, string definitionId, SpecialCargoKind kind, SpecialCargoStorageState state, float quality)
+        {
+            InstanceId = instanceId;
+            DefinitionId = definitionId;
+            Kind = kind;
+            State = state;
+            Quality = Mathf.Clamp01(quality);
+        }
+
+        public string InstanceId { get; }
+        public string DefinitionId { get; }
+        public SpecialCargoKind Kind { get; }
+        public SpecialCargoStorageState State { get; }
+        public float Quality { get; }
     }
 
     /// <summary>

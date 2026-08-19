@@ -31,12 +31,22 @@ namespace IcebreakerRoguelite.POC
             public bool Destroyed { get; set; }
         }
 
+        private sealed class SpecialDepositData
+        {
+            public Vector2 WorldPosition { get; set; }
+            public SpecialCargoDefinition Definition { get; set; }
+            public IceTierDefinition Tier { get; set; }
+            public float Health { get; set; }
+            public bool Destroyed { get; set; }
+        }
+
         private sealed class ChunkData
         {
             public Vector2Int Coordinate { get; set; }
             public List<CellData> Cells { get; } = new();
             public Dictionary<Vector3Int, CellData> CellLookup { get; } = new();
             public List<DepositData> Deposits { get; } = new();
+            public List<SpecialDepositData> SpecialDeposits { get; } = new();
             public GameObject RuntimeRoot { get; set; }
         }
 
@@ -45,6 +55,15 @@ namespace IcebreakerRoguelite.POC
 
         [SerializeField, Tooltip("POC 대형 자원 빙하에 공통으로 사용할 Sprite입니다.")]
         private Sprite _largeIceSprite;
+
+        [SerializeField, Tooltip("얼음이 제거된 특수 화물에 사용할 POC Sprite입니다.")]
+        private Sprite _specialPickupSprite;
+
+        [SerializeField, Tooltip("거대 자원/전리품 정적 데이터 목록입니다.")]
+        private SpecialCargoCatalog _specialCargoCatalog;
+
+        [SerializeField, Tooltip("거대 자원/전리품 절차 생성 및 회수 설정입니다.")]
+        private SpecialDiscoveryConfig _specialDiscoveryConfig;
 
         [SerializeField, Tooltip("같은 GameObject의 Grid입니다. Reset에서 자동 연결됩니다.")]
         private Grid _grid;
@@ -223,7 +242,13 @@ namespace IcebreakerRoguelite.POC
             ChunkData chunk = new() { Coordinate = coordinate };
             int chunkSeed = CombineSeed(_runContext.Seed, coordinate.x, coordinate.y);
             System.Random random = new(chunkSeed);
-            DepositData deposit = TryGenerateDeposit(coordinate, random);
+            SpecialDepositData specialDeposit = TryGenerateSpecialDeposit(coordinate, random);
+            if (specialDeposit != null)
+            {
+                chunk.SpecialDeposits.Add(specialDeposit);
+            }
+
+            DepositData deposit = specialDeposit == null ? TryGenerateDeposit(coordinate, random) : null;
             if (deposit != null)
             {
                 chunk.Deposits.Add(deposit);
@@ -243,6 +268,12 @@ namespace IcebreakerRoguelite.POC
                     }
 
                     if (deposit != null && Vector2.Distance(worldCenter, deposit.WorldPosition) <= _config.LargeDepositRadius * 1.15f)
+                    {
+                        continue;
+                    }
+
+                    if (specialDeposit != null && _specialDiscoveryConfig != null &&
+                        Vector2.Distance(worldCenter, specialDeposit.WorldPosition) <= _specialDiscoveryConfig.EncasedRadius * 1.15f)
                     {
                         continue;
                     }
@@ -273,6 +304,104 @@ namespace IcebreakerRoguelite.POC
             }
 
             return chunk;
+        }
+
+        /// <summary>
+        /// 청크 거리와 특수 화물 가중치를 기준으로 일반 자원보다 희귀한 거대 자원/전리품을 최대 하나 생성한다.
+        /// </summary>
+        private SpecialDepositData TryGenerateSpecialDeposit(Vector2Int coordinate, System.Random random)
+        {
+            if (_specialCargoCatalog == null || _specialDiscoveryConfig == null || _specialCargoCatalog.Definitions == null ||
+                _specialCargoCatalog.Definitions.Count == 0 || random.NextDouble() > _specialDiscoveryConfig.SpawnChancePerChunk)
+            {
+                return null;
+            }
+
+            int chunkSize = _config.ChunkSize;
+            float chunkWorldSize = chunkSize * _config.CellSize;
+            Vector2 chunkMin = new(coordinate.x * chunkWorldSize, coordinate.y * chunkWorldSize);
+            Vector2 chunkCenter = chunkMin + Vector2.one * (chunkWorldSize * 0.5f);
+            float centerDistance = Vector2.Distance(chunkCenter, _runContext.SpawnPosition);
+            if (centerDistance < _config.StartClearRadius + _specialDiscoveryConfig.EncasedRadius)
+            {
+                return null;
+            }
+
+            SpecialCargoDefinition definition = PickWeightedSpecialCargo(centerDistance, random);
+            if (definition == null)
+            {
+                return null;
+            }
+
+            IceWorldGenerationConfig.DistanceIceBand tierBand = _config.GetBandForTier(definition.IceTier);
+            if (tierBand?.IceTier == null)
+            {
+                return null;
+            }
+
+            float margin = _specialDiscoveryConfig.EncasedRadius + _config.CellSize;
+            if (chunkWorldSize <= margin * 2f)
+            {
+                return null;
+            }
+
+            float x = Mathf.Lerp(chunkMin.x + margin, chunkMin.x + chunkWorldSize - margin, (float)random.NextDouble());
+            float y = Mathf.Lerp(chunkMin.y + margin, chunkMin.y + chunkWorldSize - margin, (float)random.NextDouble());
+            Vector2 position = new(x, y);
+            if (Vector2.Distance(position, _runContext.SpawnPosition) < _config.StartClearRadius + _specialDiscoveryConfig.EncasedRadius)
+            {
+                return null;
+            }
+
+            return new SpecialDepositData
+            {
+                WorldPosition = position,
+                Definition = definition,
+                Tier = tierBand.IceTier,
+                Health = tierBand.IceTier.Durability * _specialDiscoveryConfig.IceDurabilityMultiplier,
+                Destroyed = false
+            };
+        }
+
+        /// <summary>
+        /// 현재 거리에서 등장 가능한 특수 화물 중 SpawnWeight 비율로 하나를 선택한다.
+        /// </summary>
+        private SpecialCargoDefinition PickWeightedSpecialCargo(float distance, System.Random random)
+        {
+            float totalWeight = 0f;
+            for (int i = 0; i < _specialCargoCatalog.Definitions.Count; i++)
+            {
+                SpecialCargoDefinition definition = _specialCargoCatalog.Definitions[i];
+                if (definition != null && distance >= definition.MinimumSpawnDistance)
+                {
+                    totalWeight += definition.SpawnWeight;
+                }
+            }
+
+            if (totalWeight <= 0f)
+            {
+                return null;
+            }
+
+            float roll = (float)random.NextDouble() * totalWeight;
+            SpecialCargoDefinition lastEligible = null;
+            for (int i = 0; i < _specialCargoCatalog.Definitions.Count; i++)
+            {
+                SpecialCargoDefinition definition = _specialCargoCatalog.Definitions[i];
+                if (definition == null || distance < definition.MinimumSpawnDistance)
+                {
+                    continue;
+                }
+
+                lastEligible = definition;
+                roll -= definition.SpawnWeight;
+                if (roll <= 0f)
+                {
+                    return definition;
+                }
+            }
+
+            return lastEligible;
         }
 
         /// <summary>
@@ -412,6 +541,54 @@ namespace IcebreakerRoguelite.POC
                     InstantiateDeposit(root.transform, deposit);
                 }
             }
+
+            for (int i = 0; i < chunk.SpecialDeposits.Count; i++)
+            {
+                SpecialDepositData specialDeposit = chunk.SpecialDeposits[i];
+                if (!specialDeposit.Destroyed && specialDeposit.Health > 0f)
+                {
+                    InstantiateSpecialDeposit(root.transform, specialDeposit);
+                }
+            }
+        }
+
+        /// <summary>
+        /// 얼어붙은 거대 자원/전리품을 대형 빙하로 만들고 정확한 위치 레이더 신호와 해방 후 회수 모듈을 조립한다.
+        /// </summary>
+        private void InstantiateSpecialDeposit(Transform parent, SpecialDepositData deposit)
+        {
+            if (deposit?.Definition == null || _specialDiscoveryConfig == null)
+            {
+                return;
+            }
+
+            GameObject depositObject = new($"FrozenSpecial_{deposit.Definition.DisplayName}");
+            depositObject.transform.SetParent(parent, false);
+            depositObject.transform.position = deposit.WorldPosition;
+            depositObject.transform.localScale = Vector3.one * (_specialDiscoveryConfig.EncasedRadius * 2f);
+
+            SpriteRenderer spriteRenderer = depositObject.AddComponent<SpriteRenderer>();
+            spriteRenderer.sprite = _largeIceSprite != null ? _largeIceSprite : PocRuntimeSpriteLibrary.Square;
+            spriteRenderer.color = Color.Lerp(new Color(0.55f, 0.85f, 1f, 1f), deposit.Definition.SubjectColor, 0.3f);
+            spriteRenderer.sortingOrder = 6;
+
+            CircleCollider2D collider = depositObject.AddComponent<CircleCollider2D>();
+            collider.radius = 0.5f;
+
+            LargeIceChunk largeIce = depositObject.AddComponent<LargeIceChunk>();
+            largeIce.Initialize(deposit.Tier, deposit.Health, (health, destroyed) =>
+            {
+                deposit.Health = health;
+                deposit.Destroyed = destroyed;
+            });
+
+            SpecialDiscoveryDeposit discovery = depositObject.AddComponent<SpecialDiscoveryDeposit>();
+            discovery.Initialize(deposit.Definition, _specialDiscoveryConfig, _specialPickupSprite);
+
+            RadarTarget radarTarget = depositObject.AddComponent<RadarTarget>();
+            radarTarget.Initialize(
+                deposit.Definition.Kind == SpecialCargoKind.Trophy ? RadarTargetCategory.Trophy : RadarTargetCategory.GiantResource,
+                RadarTargetPrecision.ExactPosition);
         }
 
         /// <summary>
@@ -454,6 +631,11 @@ namespace IcebreakerRoguelite.POC
             if (_largeIceSprite == null)
             {
                 _largeIceSprite = PocRuntimeSpriteLibrary.Square;
+            }
+
+            if (_specialPickupSprite == null)
+            {
+                _specialPickupSprite = PocRuntimeSpriteLibrary.Circle;
             }
         }
 

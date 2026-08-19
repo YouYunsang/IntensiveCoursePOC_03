@@ -83,6 +83,11 @@ namespace IcebreakerRoguelite.POC
 
             _currentWeight += addedWeight;
             PublishSnapshot();
+            if (definition is SpecialCargoDefinition specialCargo)
+            {
+                GameplayEvents.RaisePocMessage($"특수 화물 확보: {specialCargo.DisplayName} / {specialCargo.UnitWeight:0.0}kg");
+            }
+
             return true;
         }
 
@@ -128,10 +133,21 @@ namespace IcebreakerRoguelite.POC
             Dictionary<string, int> settlement = new(System.StringComparer.Ordinal);
             foreach (KeyValuePair<string, CargoEntry> pair in _entries)
             {
-                settlement[pair.Key] = pair.Value.Amount;
+                CargoEntry entry = pair.Value;
+                if (entry.Definition is SpecialCargoDefinition specialCargo)
+                {
+                    ProgressionRuntime.AddFrozenSpecialCargo(specialCargo.Id, specialCargo.Kind, entry.Amount);
+                    continue;
+                }
+
+                settlement[pair.Key] = entry.Amount;
             }
 
-            ProgressionRuntime.AddResources(settlement);
+            if (settlement.Count > 0)
+            {
+                ProgressionRuntime.AddResources(settlement);
+            }
+
             _entries.Clear();
             _currentWeight = 0f;
             PublishSnapshot();

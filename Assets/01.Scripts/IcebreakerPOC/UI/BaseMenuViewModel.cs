@@ -296,6 +296,7 @@ namespace IcebreakerRoguelite.POC
             }
 
             _builder.Clear();
+            _builder.Append("Gold  ").Append(ProgressionRuntime.GetGold()).Append('\n');
             for (int i = 0; i < _worldConfig.Resources.Count; i++)
             {
                 ResourceDefinition resource = _worldConfig.Resources[i];
@@ -304,7 +305,7 @@ namespace IcebreakerRoguelite.POC
                     continue;
                 }
 
-                if (_builder.Length > 0)
+                if (i > 0)
                 {
                     _builder.Append(i == 3 ? '\n' : "     ");
                 }

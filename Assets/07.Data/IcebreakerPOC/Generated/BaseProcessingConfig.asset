@@ -1,0 +1,21 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5b84cc103e952df4284fa43467d74536, type: 3}
+  m_Name: BaseProcessingConfig
+  m_EditorClassIdentifier: Assembly-CSharp::IcebreakerRoguelite.POC.BaseProcessingConfig
+  _columns: 14
+  _rows: 10
+  _thawSecondsPerCell: 0.18
+  _flameBrushRadiusCells: 1.45
+  _overheatDamagePerSecond: 0.45
+  _drillSecondsPerCell: 0.13
+  _drillBrushRadiusCells: 0.8
