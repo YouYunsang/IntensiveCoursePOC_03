@@ -35,7 +35,7 @@ namespace IcebreakerRoguelite.POC
             _isConfigurationValid = _config != null;
             if (!_isConfigurationValid)
             {
-                Debug.LogError("[Icebreaker POC] RunManager.RunConfig reference is missing. Run Tools > Icebreaker POC > Create or Refresh POC Scene to repair the generated scene.", this);
+                Debug.LogError("[쇄빙선 POC] RunManager의 RunConfig 참조가 누락되었습니다. Unity 상단 Tools > Icebreaker POC > Create or Refresh POC Scene 메뉴를 실행해 생성 씬을 복구하세요.", this);
             }
         }
 
@@ -71,11 +71,11 @@ namespace IcebreakerRoguelite.POC
             ChangeState(RunState.AtBase);
             if (!_isConfigurationValid)
             {
-                GameplayEvents.RaisePocMessage("RUN CONFIG MISSING - regenerate the POC scene from the Tools menu.");
+                GameplayEvents.RaisePocMessage("탐사 설정이 누락되었습니다. Unity 상단 Tools 메뉴에서 POC 씬을 다시 생성하세요.");
                 return;
             }
 
-            GameplayEvents.RaisePocMessage("Click DEPART to start. Enter and 1/2/3 shortcuts remain available.");
+            GameplayEvents.RaisePocMessage("출항 버튼을 눌러 탐사를 시작하세요. 엔터 키와 숫자 1/2/3 단축키도 사용할 수 있습니다.");
         }
 
         /// <summary>
@@ -90,8 +90,8 @@ namespace IcebreakerRoguelite.POC
 
             if (!_isConfigurationValid || _config == null)
             {
-                Debug.LogError("[Icebreaker POC] Cannot start run because RunConfig is missing.", this);
-                GameplayEvents.RaisePocMessage("Cannot depart: RunConfig is missing. Regenerate the POC scene.");
+                Debug.LogError("[쇄빙선 POC] RunConfig가 누락되어 탐사를 시작할 수 없습니다.", this);
+                GameplayEvents.RaisePocMessage("출항할 수 없습니다. 탐사 설정이 누락되었습니다. POC 씬을 다시 생성하세요.");
                 return;
             }
 
@@ -102,11 +102,11 @@ namespace IcebreakerRoguelite.POC
 
             ChangeState(RunState.Exploring);
             GameplayEvents.RaiseRunStarted(new RunStartContext(_runIndex, runSeed, _spawnPosition));
-            GameplayEvents.RaisePocMessage($"Run {_runIndex} 출항. R로 귀환을 확정하면 귀환 중에는 연료를 소비하지 않습니다.");
+            GameplayEvents.RaisePocMessage($"{_runIndex}번째 탐사를 시작했습니다. R 또는 귀환 버튼으로 즉시 귀환할 수 있습니다.");
         }
 
         /// <summary>
-        /// 탐험을 종료하고 신규 쇄빙/수집 없이 개척한 길을 따라 연료 소모 없이 귀환하는 단계로 전환한다.
+        /// 확인된 귀환 요청을 받으면 쇄빙선과 자원선을 출항 지점으로 즉시 이동시키고 정상 정산을 수행한다.
         /// </summary>
         private void BeginReturn()
         {
@@ -115,36 +115,25 @@ namespace IcebreakerRoguelite.POC
                 return;
             }
 
-            if (_furthestDistance < _config.MinimumTravelDistanceBeforeReturn)
-            {
-                GameplayEvents.RaisePocMessage($"귀환 확정 전 최소 {_config.MinimumTravelDistanceBeforeReturn:0}m 이상 탐사해야 합니다.");
-                return;
-            }
-
             ChangeState(RunState.Returning);
-            GameplayEvents.RaisePocMessage("귀환 모드: 연료 소비와 신규 쇄빙/자원 수집이 중단됩니다. 개척한 길로 귀환 지점까지 이동하세요.");
+            GameplayEvents.RaiseRunReturnTeleportRequested(_spawnPosition);
+            CompleteRun();
         }
 
         /// <summary>
-        /// 최소 탐사 거리를 충족한 상태에서 귀환 지점에 도착하면 정상 정산 후 기지 상태로 전환한다.
+        /// 정상 귀환 요청을 정산하고 기지 상태로 전환한다.
         /// </summary>
         private void CompleteRun()
         {
-            if ((_state != RunState.Exploring && _state != RunState.Returning) || _config == null)
+            if (_state != RunState.Returning || _config == null)
             {
-                return;
-            }
-
-            if (_furthestDistance < _config.MinimumTravelDistanceBeforeReturn)
-            {
-                GameplayEvents.RaisePocMessage($"아직 탐사 거리가 부족합니다. 최소 {_config.MinimumTravelDistanceBeforeReturn:0}m 이상 이동하세요.");
                 return;
             }
 
             ChangeState(RunState.Completing);
             GameplayEvents.RaiseRunCompleted();
             ChangeState(RunState.AtBase);
-            GameplayEvents.RaisePocMessage("귀환 완료. 이번 런의 화물이 기지 창고에 정산되었습니다.");
+            GameplayEvents.RaisePocMessage("귀환 완료. 이번 탐사에서 획득한 화물을 기지 창고에 정산했습니다.");
         }
 
         /// <summary>
@@ -158,9 +147,10 @@ namespace IcebreakerRoguelite.POC
             }
 
             ChangeState(RunState.Failed);
+            GameplayEvents.RaiseRunReturnTeleportRequested(_spawnPosition);
             GameplayEvents.RaiseRunFailed();
             ChangeState(RunState.AtBase);
-            GameplayEvents.RaisePocMessage("탐사 실패. 이번 런에서 획득한 화물을 모두 잃었습니다.");
+            GameplayEvents.RaisePocMessage("탐사 실패. 이번 탐사에서 획득한 화물을 모두 잃었습니다.");
         }
 
         /// <summary>

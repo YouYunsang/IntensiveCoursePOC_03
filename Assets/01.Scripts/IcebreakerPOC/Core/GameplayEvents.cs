@@ -15,9 +15,12 @@ namespace IcebreakerRoguelite.POC
         public static event Action<RunState> RunStateChanged;
         public static event Action<Vector2, Vector2> ShipPoseChanged;
         public static event Action<Vector2> ShipPathPointAdded;
+        public static event Action<Vector2> RunReturnTeleportRequested;
         public static event Action<Vector2, int> IceDestroyed;
         public static event Action<float> IceImpactFeedback;
+        public static event Action<IceBreakParticleRequest> IceBreakParticleRequested;
         public static event Action<ResourceBurstRequest> ResourceBurstRequested;
+        public static event Action<int> ResourceDepositBlockDestroyed;
         public static event Action<CargoMagnetPulse> CargoMagnetPulsed;
         public static event Action<CargoSnapshot> CargoChanged;
         public static event Action<float, float> FuelChanged;
@@ -43,9 +46,12 @@ namespace IcebreakerRoguelite.POC
             RunStateChanged = null;
             ShipPoseChanged = null;
             ShipPathPointAdded = null;
+            RunReturnTeleportRequested = null;
             IceDestroyed = null;
             IceImpactFeedback = null;
+            IceBreakParticleRequested = null;
             ResourceBurstRequested = null;
+            ResourceDepositBlockDestroyed = null;
             CargoMagnetPulsed = null;
             CargoChanged = null;
             FuelChanged = null;
@@ -91,6 +97,11 @@ namespace IcebreakerRoguelite.POC
         public static void RaiseShipPathPointAdded(Vector2 position) => ShipPathPointAdded?.Invoke(position);
 
         /// <summary>
+        /// 정상 귀환 확정 시 쇄빙선과 자원선이 기지 출항 위치로 즉시 이동하도록 요청한다.
+        /// </summary>
+        public static void RaiseRunReturnTeleportRequested(Vector2 basePosition) => RunReturnTeleportRequested?.Invoke(basePosition);
+
+        /// <summary>
         /// 빙하 한 단위가 완전히 파괴되었음을 알린다.
         /// </summary>
         public static void RaiseIceDestroyed(Vector2 worldPosition, int tier) => IceDestroyed?.Invoke(worldPosition, tier);
@@ -101,9 +112,19 @@ namespace IcebreakerRoguelite.POC
         public static void RaiseIceImpactFeedback(float intensity) => IceImpactFeedback?.Invoke(intensity);
 
         /// <summary>
+        /// 쇄빙 접촉점과 표면 방향을 IceBreakParticle 연출 시스템에 전달한다.
+        /// </summary>
+        public static void RaiseIceBreakParticleRequested(IceBreakParticleRequest request) => IceBreakParticleRequested?.Invoke(request);
+
+        /// <summary>
         /// 자원 파편 묶음 생성 요청을 전달한다.
         /// </summary>
         public static void RaiseResourceBurstRequested(ResourceBurstRequest request) => ResourceBurstRequested?.Invoke(request);
+
+        /// <summary>
+        /// 자원 지대의 개별 자원 빙하 블럭이 파괴되었음을 해당 런타임 지대에 알린다.
+        /// </summary>
+        public static void RaiseResourceDepositBlockDestroyed(int runtimeClusterId) => ResourceDepositBlockDestroyed?.Invoke(runtimeClusterId);
 
         /// <summary>
         /// 화물선 자석 상태를 필드 픽업에 전달한다.
@@ -151,7 +172,7 @@ namespace IcebreakerRoguelite.POC
         public static void RequestRunStart() => RunStartRequested?.Invoke();
 
         /// <summary>
-        /// 플레이어가 탐사를 종료하고 연료를 소비하지 않는 귀환 단계로 전환하도록 요청한다.
+        /// 플레이어가 확인 팝업에서 귀환을 확정한 뒤 즉시 기지 복귀를 요청한다.
         /// </summary>
         public static void RequestRunReturn() => RunReturnRequested?.Invoke();
 

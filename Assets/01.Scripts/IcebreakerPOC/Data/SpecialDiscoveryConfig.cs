@@ -8,7 +8,7 @@ namespace IcebreakerRoguelite.POC
     [CreateAssetMenu(menuName = "Icebreaker POC/Config/Special Discovery", fileName = "SpecialDiscoveryConfig")]
     public sealed class SpecialDiscoveryConfig : ScriptableObject
     {
-        [SerializeField, Range(0f, 1f), Tooltip("한 청크가 일반 자원 대신 특수 발견물을 포함할 기본 확률입니다.")]
+        [SerializeField, Range(0f, 1f), Tooltip("한 청크에서 특수 발견물 생성을 시도할 확률입니다. 0.12는 12%이며, 생성되면 해당 청크에는 일반 자원 지대 대신 특수 발견물이 배치됩니다.")]
         private float _spawnChancePerChunk = 0.12f;
 
         [SerializeField, Min(0.5f), Tooltip("얼어붙은 특수 발견물 GameObject의 반지름입니다.")]

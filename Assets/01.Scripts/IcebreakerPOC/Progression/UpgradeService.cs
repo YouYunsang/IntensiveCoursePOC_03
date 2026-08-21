@@ -59,7 +59,7 @@ namespace IcebreakerRoguelite.POC
 
             if (_catalog == null)
             {
-                GameplayEvents.RaisePocMessage("UpgradeCatalog가 지정되지 않았습니다.");
+                GameplayEvents.RaisePocMessage("업그레이드 설정 데이터가 지정되지 않았습니다.");
                 return;
             }
 
@@ -67,20 +67,34 @@ namespace IcebreakerRoguelite.POC
             UpgradeCatalog.UpgradeLevelCost nextCost = _catalog.GetNextCost(type, currentLevel);
             if (nextCost == null)
             {
-                GameplayEvents.RaisePocMessage($"{type} 업그레이드가 최대 레벨입니다.");
+                GameplayEvents.RaisePocMessage($"{GetUpgradeDisplayName(type)} 업그레이드가 최대 레벨입니다.");
                 return;
             }
 
             if (!ProgressionRuntime.TrySpend(nextCost.Costs))
             {
-                GameplayEvents.RaisePocMessage($"{type} 업그레이드 자원이 부족합니다.");
+                GameplayEvents.RaisePocMessage($"{GetUpgradeDisplayName(type)} 업그레이드에 필요한 자원이 부족합니다.");
                 return;
             }
 
             int nextLevel = currentLevel + 1;
             ProgressionRuntime.SetUpgradeLevel(type, nextLevel);
             GameplayEvents.RaiseUpgradeChanged(type, nextLevel);
-            GameplayEvents.RaisePocMessage($"{type} Lv.{nextLevel} 업그레이드 완료");
+            GameplayEvents.RaisePocMessage($"{GetUpgradeDisplayName(type)} 레벨 {nextLevel} 업그레이드를 완료했습니다.");
+        }
+
+        /// <summary>
+        /// 업그레이드 종류를 사용자에게 표시할 한국어 이름으로 변환한다.
+        /// </summary>
+        private static string GetUpgradeDisplayName(UpgradeType type)
+        {
+            return type switch
+            {
+                UpgradeType.Engine => "엔진",
+                UpgradeType.Breaker => "쇄빙기",
+                UpgradeType.CargoCapacity => "자원선",
+                _ => "업그레이드"
+            };
         }
     }
 }

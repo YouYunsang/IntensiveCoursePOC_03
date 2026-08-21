@@ -46,6 +46,7 @@ namespace IcebreakerRoguelite.POC
         private void OnEnable()
         {
             GameplayEvents.RunStarted += HandleRunStarted;
+            GameplayEvents.RunReturnTeleportRequested += HandleReturnTeleportRequested;
             GameplayEvents.RunStateChanged += HandleRunStateChanged;
         }
 
@@ -55,6 +56,7 @@ namespace IcebreakerRoguelite.POC
         private void OnDisable()
         {
             GameplayEvents.RunStarted -= HandleRunStarted;
+            GameplayEvents.RunReturnTeleportRequested -= HandleReturnTeleportRequested;
             GameplayEvents.RunStateChanged -= HandleRunStateChanged;
         }
 
@@ -136,6 +138,24 @@ namespace IcebreakerRoguelite.POC
             _rigidbody.linearVelocity = Vector2.zero;
             _rigidbody.angularVelocity = 0f;
             _rigidbody.rotation = 0f;
+            _longitudinalSpeed = 0f;
+        }
+
+        /// <summary>
+        /// 귀환 확정 시 쇄빙선을 기지 출항 위치로 즉시 이동시키고 모든 물리 속도를 제거한다.
+        /// </summary>
+        private void HandleReturnTeleportRequested(Vector2 basePosition)
+        {
+            if (_rigidbody == null)
+            {
+                return;
+            }
+
+            _rigidbody.position = basePosition;
+            _rigidbody.linearVelocity = Vector2.zero;
+            _rigidbody.angularVelocity = 0f;
+            _rigidbody.rotation = 0f;
+            _moveInput = Vector2.zero;
             _longitudinalSpeed = 0f;
         }
 

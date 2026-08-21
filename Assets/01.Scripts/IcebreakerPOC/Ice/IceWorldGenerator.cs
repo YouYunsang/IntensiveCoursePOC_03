@@ -12,6 +12,17 @@ namespace IcebreakerRoguelite.POC
     public sealed class IceWorldGenerator : MonoBehaviour
     {
         private const int HASH_MULTIPLIER = 397;
+        private const int RESOURCE_CLUSTER_LAYOUT_ATTEMPTS = 16;
+        private const float RESOURCE_CLUSTER_SPACING_MULTIPLIER = 1.72f;
+
+        private static readonly Vector2Int[] CARDINAL_DIRECTIONS =
+        {
+            Vector2Int.up,
+            Vector2Int.right,
+            Vector2Int.down,
+            Vector2Int.left
+        };
+
         private sealed class CellData
         {
             public Vector3Int Cell { get; set; }
@@ -21,14 +32,20 @@ namespace IcebreakerRoguelite.POC
             public bool Destroyed { get; set; }
         }
 
-        private sealed class DepositData
+        private sealed class DepositBlockData
         {
             public Vector2 WorldPosition { get; set; }
-            public ResourceDefinition Resource { get; set; }
-            public IceTierDefinition Tier { get; set; }
             public int YieldAmount { get; set; }
             public float Health { get; set; }
             public bool Destroyed { get; set; }
+        }
+
+        private sealed class DepositClusterData
+        {
+            public Vector2 WorldCenter { get; set; }
+            public ResourceDefinition Resource { get; set; }
+            public IceTierDefinition Tier { get; set; }
+            public List<DepositBlockData> Blocks { get; } = new();
         }
 
         private sealed class SpecialDepositData
@@ -45,7 +62,7 @@ namespace IcebreakerRoguelite.POC
             public Vector2Int Coordinate { get; set; }
             public List<CellData> Cells { get; } = new();
             public Dictionary<Vector3Int, CellData> CellLookup { get; } = new();
-            public List<DepositData> Deposits { get; } = new();
+            public List<DepositClusterData> DepositClusters { get; } = new();
             public List<SpecialDepositData> SpecialDeposits { get; } = new();
             public GameObject RuntimeRoot { get; set; }
         }
@@ -74,6 +91,7 @@ namespace IcebreakerRoguelite.POC
         private RunStartContext _runContext;
         private RunState _runState = RunState.AtBase;
         private Vector2Int _lastCenterChunk = new(int.MinValue, int.MinValue);
+        private int _nextRuntimeClusterId = 1;
 
         /// <summary>
         /// Inspector에서 Grid 자기 참조를 자동 연결한다.
@@ -141,6 +159,7 @@ namespace IcebreakerRoguelite.POC
             EnsureVisualFallbacks();
             _runContext = context;
             _lastCenterChunk = new Vector2Int(int.MinValue, int.MinValue);
+            _nextRuntimeClusterId = 1;
 
             if (_grid != null && _config != null)
             {
@@ -235,7 +254,7 @@ namespace IcebreakerRoguelite.POC
         }
 
         /// <summary>
-        /// 동일 런 시드와 청크 좌표에서 항상 같은 기본 빙하/자원 배치를 생성한다.
+        /// 동일 런 시드와 청크 좌표에서 항상 같은 기본 빙하/자원 지대 배치를 생성한다.
         /// </summary>
         private ChunkData GenerateChunkData(Vector2Int coordinate)
         {
@@ -248,10 +267,10 @@ namespace IcebreakerRoguelite.POC
                 chunk.SpecialDeposits.Add(specialDeposit);
             }
 
-            DepositData deposit = specialDeposit == null ? TryGenerateDeposit(coordinate, random) : null;
-            if (deposit != null)
+            DepositClusterData depositCluster = specialDeposit == null ? TryGenerateDepositCluster(coordinate, random) : null;
+            if (depositCluster != null)
             {
-                chunk.Deposits.Add(deposit);
+                chunk.DepositClusters.Add(depositCluster);
             }
 
             int chunkSize = _config.ChunkSize;
@@ -267,7 +286,7 @@ namespace IcebreakerRoguelite.POC
                         continue;
                     }
 
-                    if (deposit != null && Vector2.Distance(worldCenter, deposit.WorldPosition) <= _config.LargeDepositRadius * 1.15f)
+                    if (depositCluster != null && IsCellReservedByDepositCluster(worldCenter, depositCluster))
                     {
                         continue;
                     }
@@ -304,6 +323,23 @@ namespace IcebreakerRoguelite.POC
             }
 
             return chunk;
+        }
+
+        /// <summary>
+        /// 일반 빙하 셀이 자원 지대 블럭과 겹치는지 검사해 자원 블럭 주변에 필요한 최소 공간만 비운다.
+        /// </summary>
+        private bool IsCellReservedByDepositCluster(Vector2 worldCenter, DepositClusterData cluster)
+        {
+            float clearRadius = _config.LargeDepositRadius + _config.CellSize * 0.55f;
+            for (int i = 0; i < cluster.Blocks.Count; i++)
+            {
+                if (Vector2.Distance(worldCenter, cluster.Blocks[i].WorldPosition) <= clearRadius)
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
 
         /// <summary>
@@ -405,9 +441,9 @@ namespace IcebreakerRoguelite.POC
         }
 
         /// <summary>
-        /// 청크 거리와 자원 등장 가중치를 기준으로 최대 하나의 자원 빙하 지대를 생성한다.
+        /// 청크 거리와 자원 등장 가중치를 기준으로 연결된 여러 블럭으로 구성된 자원 지대를 최대 하나 생성한다.
         /// </summary>
-        private DepositData TryGenerateDeposit(Vector2Int coordinate, System.Random random)
+        private DepositClusterData TryGenerateDepositCluster(Vector2Int coordinate, System.Random random)
         {
             if (random.NextDouble() > _config.ResourceDepositChancePerChunk || _config.Resources == null || _config.Resources.Count == 0)
             {
@@ -436,28 +472,187 @@ namespace IcebreakerRoguelite.POC
                 return null;
             }
 
-            float margin = _config.LargeDepositRadius + _config.CellSize;
-            float x = Mathf.Lerp(chunkMin.x + margin, chunkMin.x + chunkWorldSize - margin, (float)random.NextDouble());
-            float y = Mathf.Lerp(chunkMin.y + margin, chunkMin.y + chunkWorldSize - margin, (float)random.NextDouble());
-            Vector2 position = new(x, y);
-            if (Vector2.Distance(position, _runContext.SpawnPosition) < _config.StartClearRadius + _config.LargeDepositRadius)
+            int targetBlockCount = GetClusterBlockCount(resource, random);
+            float spacing = Mathf.Max(_config.CellSize, _config.LargeDepositRadius * RESOURCE_CLUSTER_SPACING_MULTIPLIER);
+            float blockMargin = _config.LargeDepositRadius + _config.CellSize * 0.25f;
+            if (!TryBuildClusterLayout(targetBlockCount, chunkWorldSize, blockMargin, spacing, random, out List<Vector2Int> offsets))
             {
                 return null;
             }
 
-            int minYield = Mathf.Max(1, _config.ResourceYieldRange.x);
-            int maxYield = Mathf.Max(minYield, _config.ResourceYieldRange.y);
-            int yieldAmount = random.Next(minYield, maxYield + 1);
-
-            return new DepositData
+            GetOffsetBounds(offsets, out Vector2Int minimumOffset, out Vector2Int maximumOffset);
+            float minOriginX = chunkMin.x + blockMargin - minimumOffset.x * spacing;
+            float maxOriginX = chunkMin.x + chunkWorldSize - blockMargin - maximumOffset.x * spacing;
+            float minOriginY = chunkMin.y + blockMargin - minimumOffset.y * spacing;
+            float maxOriginY = chunkMin.y + chunkWorldSize - blockMargin - maximumOffset.y * spacing;
+            if (minOriginX > maxOriginX || minOriginY > maxOriginY)
             {
-                WorldPosition = position,
-                Resource = resource,
-                Tier = tierBand.IceTier,
-                YieldAmount = yieldAmount,
-                Health = tierBand.IceTier.Durability,
-                Destroyed = false
-            };
+                return null;
+            }
+
+            for (int attempt = 0; attempt < RESOURCE_CLUSTER_LAYOUT_ATTEMPTS; attempt++)
+            {
+                Vector2 origin = new(
+                    Mathf.Lerp(minOriginX, maxOriginX, (float)random.NextDouble()),
+                    Mathf.Lerp(minOriginY, maxOriginY, (float)random.NextDouble()));
+
+                if (!IsClusterPlacementValid(resource, origin, offsets, spacing))
+                {
+                    continue;
+                }
+
+                DepositClusterData cluster = new()
+                {
+                    WorldCenter = CalculateClusterWorldCenter(origin, offsets, spacing),
+                    Resource = resource,
+                    Tier = tierBand.IceTier
+                };
+
+                int minYield = Mathf.Max(1, _config.ResourceYieldRange.x);
+                int maxYield = Mathf.Max(minYield, _config.ResourceYieldRange.y);
+                for (int i = 0; i < offsets.Count; i++)
+                {
+                    Vector2 position = origin + new Vector2(offsets[i].x * spacing, offsets[i].y * spacing);
+                    cluster.Blocks.Add(new DepositBlockData
+                    {
+                        WorldPosition = position,
+                        YieldAmount = random.Next(minYield, maxYield + 1),
+                        Health = tierBand.IceTier.Durability,
+                        Destroyed = false
+                    });
+                }
+
+                return cluster;
+            }
+
+            return null;
+        }
+
+        /// <summary>
+        /// 자원 정의에 지정된 등급별 지대 크기 범위에서 이번 지대의 블럭 수를 결정한다.
+        /// </summary>
+        private static int GetClusterBlockCount(ResourceDefinition resource, System.Random random)
+        {
+            Vector2Int range = resource.DepositClusterSizeRange;
+            int minimum = Mathf.Max(5, range.x);
+            int maximum = Mathf.Max(minimum, range.y);
+            return random.Next(minimum, maximum + 1);
+        }
+
+        /// <summary>
+        /// 4방향 인접 블럭만 추가하는 연결 성장 방식으로 불규칙한 자원 지대 논리 좌표를 생성한다.
+        /// </summary>
+        private static bool TryBuildClusterLayout(int targetCount, float chunkWorldSize, float margin, float spacing, System.Random random, out List<Vector2Int> result)
+        {
+            result = new List<Vector2Int>(targetCount) { Vector2Int.zero };
+            HashSet<Vector2Int> occupied = new() { Vector2Int.zero };
+            List<Vector2Int> candidates = new();
+            int maxSpanSlots = Mathf.Max(2, Mathf.FloorToInt((chunkWorldSize - margin * 2f) / spacing) + 1);
+
+            while (result.Count < targetCount)
+            {
+                candidates.Clear();
+                for (int i = 0; i < result.Count; i++)
+                {
+                    Vector2Int source = result[i];
+                    for (int directionIndex = 0; directionIndex < CARDINAL_DIRECTIONS.Length; directionIndex++)
+                    {
+                        Vector2Int candidate = source + CARDINAL_DIRECTIONS[directionIndex];
+                        if (occupied.Contains(candidate) || candidates.Contains(candidate))
+                        {
+                            continue;
+                        }
+
+                        if (!WouldFitClusterBounds(result, candidate, maxSpanSlots))
+                        {
+                            continue;
+                        }
+
+                        candidates.Add(candidate);
+                    }
+                }
+
+                if (candidates.Count == 0)
+                {
+                    return false;
+                }
+
+                Vector2Int selected = candidates[random.Next(0, candidates.Count)];
+                occupied.Add(selected);
+                result.Add(selected);
+            }
+
+            return result.Count >= targetCount;
+        }
+
+        /// <summary>
+        /// 새 논리 블럭을 추가해도 청크에 들어갈 수 있는 최대 슬롯 폭을 넘지 않는지 검사한다.
+        /// </summary>
+        private static bool WouldFitClusterBounds(IReadOnlyList<Vector2Int> offsets, Vector2Int candidate, int maxSpanSlots)
+        {
+            int minX = candidate.x;
+            int maxX = candidate.x;
+            int minY = candidate.y;
+            int maxY = candidate.y;
+            for (int i = 0; i < offsets.Count; i++)
+            {
+                Vector2Int offset = offsets[i];
+                minX = Mathf.Min(minX, offset.x);
+                maxX = Mathf.Max(maxX, offset.x);
+                minY = Mathf.Min(minY, offset.y);
+                maxY = Mathf.Max(maxY, offset.y);
+            }
+
+            return maxX - minX + 1 <= maxSpanSlots && maxY - minY + 1 <= maxSpanSlots;
+        }
+
+        /// <summary>
+        /// 생성된 논리 좌표의 최소/최대 범위를 계산한다.
+        /// </summary>
+        private static void GetOffsetBounds(IReadOnlyList<Vector2Int> offsets, out Vector2Int minimum, out Vector2Int maximum)
+        {
+            minimum = offsets[0];
+            maximum = offsets[0];
+            for (int i = 1; i < offsets.Count; i++)
+            {
+                Vector2Int offset = offsets[i];
+                minimum = new Vector2Int(Mathf.Min(minimum.x, offset.x), Mathf.Min(minimum.y, offset.y));
+                maximum = new Vector2Int(Mathf.Max(maximum.x, offset.x), Mathf.Max(maximum.y, offset.y));
+            }
+        }
+
+        /// <summary>
+        /// 모든 자원 블럭이 출항 안전 반경과 해당 자원의 최소 등장 거리 바깥에 위치하는지 확인한다.
+        /// </summary>
+        private bool IsClusterPlacementValid(ResourceDefinition resource, Vector2 origin, IReadOnlyList<Vector2Int> offsets, float spacing)
+        {
+            float requiredStartDistance = _config.StartClearRadius + _config.LargeDepositRadius;
+            float requiredResourceDistance = resource != null ? resource.MinimumSpawnDistance : 0f;
+            for (int i = 0; i < offsets.Count; i++)
+            {
+                Vector2 position = origin + new Vector2(offsets[i].x * spacing, offsets[i].y * spacing);
+                float distance = Vector2.Distance(position, _runContext.SpawnPosition);
+                if (distance < requiredStartDistance || distance < requiredResourceDistance)
+                {
+                    return false;
+                }
+            }
+
+            return true;
+        }
+
+        /// <summary>
+        /// 레이더가 하나의 지대를 하나의 신호로 표현하도록 모든 블럭 위치의 평균 중심을 계산한다.
+        /// </summary>
+        private static Vector2 CalculateClusterWorldCenter(Vector2 origin, IReadOnlyList<Vector2Int> offsets, float spacing)
+        {
+            Vector2 sum = Vector2.zero;
+            for (int i = 0; i < offsets.Count; i++)
+            {
+                sum += origin + new Vector2(offsets[i].x * spacing, offsets[i].y * spacing);
+            }
+
+            return sum / Mathf.Max(1, offsets.Count);
         }
 
         /// <summary>
@@ -502,7 +697,7 @@ namespace IcebreakerRoguelite.POC
         }
 
         /// <summary>
-        /// 저장된 청크 데이터에서 Tilemap과 대형 자원 빙하 GameObject를 복원한다.
+        /// 저장된 청크 데이터에서 Tilemap, 자원 지대, 특수 빙하 GameObject를 복원한다.
         /// </summary>
         private void InstantiateChunk(ChunkData chunk)
         {
@@ -533,13 +728,9 @@ namespace IcebreakerRoguelite.POC
             BreakableIceTilemap breakableTilemap = tilemapObject.GetComponent<BreakableIceTilemap>();
             breakableTilemap.Initialize(seeds, (cell, health, destroyed) => HandleCellStateChanged(chunk, cell, health, destroyed));
 
-            for (int i = 0; i < chunk.Deposits.Count; i++)
+            for (int i = 0; i < chunk.DepositClusters.Count; i++)
             {
-                DepositData deposit = chunk.Deposits[i];
-                if (!deposit.Destroyed && deposit.Health > 0f)
-                {
-                    InstantiateDeposit(root.transform, deposit);
-                }
+                InstantiateDepositCluster(root.transform, chunk.DepositClusters[i]);
             }
 
             for (int i = 0; i < chunk.SpecialDeposits.Count; i++)
@@ -550,6 +741,94 @@ namespace IcebreakerRoguelite.POC
                     InstantiateSpecialDeposit(root.transform, specialDeposit);
                 }
             }
+        }
+
+        /// <summary>
+        /// 자원 지대당 레이더 신호 하나와 남아 있는 개별 자원 빙하 블럭들을 조립한다.
+        /// </summary>
+        private void InstantiateDepositCluster(Transform parent, DepositClusterData cluster)
+        {
+            if (cluster?.Resource == null || cluster.Tier == null)
+            {
+                return;
+            }
+
+            int remainingBlocks = CountRemainingDepositBlocks(cluster);
+            if (remainingBlocks <= 0)
+            {
+                return;
+            }
+
+            int runtimeClusterId = _nextRuntimeClusterId++;
+            GameObject clusterRoot = new($"ResourceZone_{cluster.Resource.DisplayName}");
+            clusterRoot.transform.SetParent(parent, false);
+            clusterRoot.transform.position = cluster.WorldCenter;
+
+            CircleCollider2D radarCollider = clusterRoot.AddComponent<CircleCollider2D>();
+            radarCollider.radius = 0.35f;
+            radarCollider.isTrigger = true;
+
+            RadarTarget radarTarget = clusterRoot.AddComponent<RadarTarget>();
+            radarTarget.Initialize(RadarTargetCategory.Resource, RadarTargetPrecision.ApproximateDirection);
+
+            ResourceDepositClusterRuntime clusterRuntime = clusterRoot.AddComponent<ResourceDepositClusterRuntime>();
+            clusterRuntime.Initialize(runtimeClusterId, remainingBlocks);
+
+            for (int i = 0; i < cluster.Blocks.Count; i++)
+            {
+                DepositBlockData block = cluster.Blocks[i];
+                if (!block.Destroyed && block.Health > 0f)
+                {
+                    InstantiateDepositBlock(clusterRoot.transform, cluster, block, runtimeClusterId, i);
+                }
+            }
+        }
+
+        /// <summary>
+        /// 아직 파괴되지 않은 자원 지대 블럭 수를 계산한다.
+        /// </summary>
+        private static int CountRemainingDepositBlocks(DepositClusterData cluster)
+        {
+            int count = 0;
+            for (int i = 0; i < cluster.Blocks.Count; i++)
+            {
+                DepositBlockData block = cluster.Blocks[i];
+                if (!block.Destroyed && block.Health > 0f)
+                {
+                    count++;
+                }
+            }
+
+            return count;
+        }
+
+        /// <summary>
+        /// 자원 지대의 한 블럭을 독립 HP와 독립 드랍량을 가진 대형 빙하 GameObject로 만든다.
+        /// </summary>
+        private void InstantiateDepositBlock(Transform parent, DepositClusterData cluster, DepositBlockData block, int runtimeClusterId, int blockIndex)
+        {
+            GameObject depositObject = new($"ResourceIce_{cluster.Resource.DisplayName}_{blockIndex + 1:00}");
+            depositObject.transform.SetParent(parent, true);
+            depositObject.transform.position = block.WorldPosition;
+            depositObject.transform.localScale = Vector3.one * (_config.LargeDepositRadius * 2f);
+
+            SpriteRenderer spriteRenderer = depositObject.AddComponent<SpriteRenderer>();
+            spriteRenderer.sprite = _largeIceSprite != null ? _largeIceSprite : PocRuntimeSpriteLibrary.Square;
+            spriteRenderer.color = cluster.Resource.DebugColor;
+            spriteRenderer.sortingOrder = 5;
+
+            CircleCollider2D collider = depositObject.AddComponent<CircleCollider2D>();
+            collider.radius = 0.5f;
+
+            LargeIceChunk largeIce = depositObject.AddComponent<LargeIceChunk>();
+            largeIce.Initialize(cluster.Tier, block.Health, (health, destroyed) =>
+            {
+                block.Health = health;
+                block.Destroyed = destroyed;
+            });
+
+            ResourceDeposit resourceDeposit = depositObject.AddComponent<ResourceDeposit>();
+            resourceDeposit.Initialize(cluster.Resource, block.YieldAmount, runtimeClusterId);
         }
 
         /// <summary>
@@ -589,38 +868,6 @@ namespace IcebreakerRoguelite.POC
             radarTarget.Initialize(
                 deposit.Definition.Kind == SpecialCargoKind.Trophy ? RadarTargetCategory.Trophy : RadarTargetCategory.GiantResource,
                 RadarTargetPrecision.ExactPosition);
-        }
-
-        /// <summary>
-        /// 큰 개별 GameObject로 자원 빙하를 만들고 레이더/자원 방출 모듈을 조립한다.
-        /// </summary>
-        private void InstantiateDeposit(Transform parent, DepositData deposit)
-        {
-            GameObject depositObject = new($"ResourceIce_{deposit.Resource.DisplayName}");
-            depositObject.transform.SetParent(parent, false);
-            depositObject.transform.position = deposit.WorldPosition;
-            depositObject.transform.localScale = Vector3.one * (_config.LargeDepositRadius * 2f);
-
-            SpriteRenderer spriteRenderer = depositObject.AddComponent<SpriteRenderer>();
-            spriteRenderer.sprite = _largeIceSprite != null ? _largeIceSprite : PocRuntimeSpriteLibrary.Square;
-            spriteRenderer.color = deposit.Resource.DebugColor;
-            spriteRenderer.sortingOrder = 5;
-
-            CircleCollider2D collider = depositObject.AddComponent<CircleCollider2D>();
-            collider.radius = 0.5f;
-
-            LargeIceChunk largeIce = depositObject.AddComponent<LargeIceChunk>();
-            largeIce.Initialize(deposit.Tier, deposit.Health, (health, destroyed) =>
-            {
-                deposit.Health = health;
-                deposit.Destroyed = destroyed;
-            });
-
-            ResourceDeposit resourceDeposit = depositObject.AddComponent<ResourceDeposit>();
-            resourceDeposit.Initialize(deposit.Resource, deposit.YieldAmount);
-
-            RadarTarget radarTarget = depositObject.AddComponent<RadarTarget>();
-            radarTarget.Initialize(RadarTargetCategory.Resource, RadarTargetPrecision.ApproximateDirection);
         }
 
         /// <summary>

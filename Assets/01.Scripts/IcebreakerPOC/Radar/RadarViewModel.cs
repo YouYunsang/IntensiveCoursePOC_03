@@ -9,10 +9,31 @@ namespace IcebreakerRoguelite.POC
     /// </summary>
     public sealed class RadarViewModel : MonoBehaviour
     {
+        [SerializeField, Tooltip("레이더 표시 색상과 탐지 표현 설정입니다.")]
+        private RadarConfig _config;
+
         private readonly List<RadarDetection> _detections = new();
 
         public event Action Changed;
         public IReadOnlyList<RadarDetection> Detections => _detections;
+
+        /// <summary>
+        /// UI View가 게임 데이터 설정을 직접 읽지 않도록 대상 종류별 표시 색상을 제공한다.
+        /// </summary>
+        public Color GetBlipColor(RadarTargetCategory category)
+        {
+            if (_config != null)
+            {
+                return _config.GetBlipColor(category);
+            }
+
+            return category switch
+            {
+                RadarTargetCategory.GiantResource => Color.magenta,
+                RadarTargetCategory.Trophy => Color.cyan,
+                _ => Color.yellow
+            };
+        }
 
         /// <summary>
         /// 게임 데이터 이벤트를 구독한다.

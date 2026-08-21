@@ -4,24 +4,30 @@ using UnityEngine;
 namespace IcebreakerRoguelite.POC
 {
     /// <summary>
-    /// 자원 파편 Instantiate/Destroy 반복을 피하기 위해 픽업 GameObject를 재사용한다.
+    /// 자원 파편 Instantiate/Destroy 반복을 피하기 위해 비충돌 픽업 GameObject를 재사용한다.
     /// </summary>
     public sealed class ResourcePickupPool : MonoBehaviour
     {
+        // 런 시드에서 자원 산개용 독립 난수 시드를 만들 때 사용하는 소수 배율이다.
         private const int RANDOM_SEED_MULTIPLIER = 7919;
+        // 다른 난수 스트림과 충돌하지 않게 하는 고정 salt다.
         private const int RANDOM_SEED_SALT = 0x2A71C3;
+
         [SerializeField, Tooltip("자원 흡수/산개/풀 크기 설정입니다.")]
         private CargoConfig _cargoConfig;
 
         [SerializeField, Tooltip("POC 자원 파편에 공통으로 사용할 Sprite입니다.")]
         private Sprite _pickupSprite;
 
+        // 즉시 재사용 가능한 비활성 픽업 스택이다.
         private readonly Stack<ResourcePickup> _available = new();
+        // 최대 풀 크기 판단과 전체 인스턴스 수 추적에 사용하는 목록이다.
         private readonly List<ResourcePickup> _all = new();
+        // 런 시드 기반 자원 산개 방향 난수 생성기다.
         private System.Random _random = new();
 
         /// <summary>
-        /// 시작 시 설정된 수만큼 픽업을 미리 생성한다.
+        /// 시작 시 설정된 수만큼 비충돌 픽업을 미리 생성한다.
         /// </summary>
         private void Awake()
         {
@@ -111,12 +117,12 @@ namespace IcebreakerRoguelite.POC
                 return CreatePickup();
             }
 
-            GameplayEvents.RaisePocMessage("자원 픽업 풀 한도에 도달했습니다. CargoConfig의 Max Pickup Pool Size를 조정하세요.");
+            GameplayEvents.RaisePocMessage("자원 픽업 풀의 최대 개수에 도달했습니다. 자원선 설정의 픽업 풀 최대 크기를 조정하세요.");
             return null;
         }
 
         /// <summary>
-        /// 새 픽업 GameObject를 풀의 자식으로 생성한다.
+        /// 선박과 길을 막지 않는 비충돌 자원 픽업을 풀의 자식으로 생성한다.
         /// </summary>
         private ResourcePickup CreatePickup()
         {
@@ -126,13 +132,11 @@ namespace IcebreakerRoguelite.POC
             SpriteRenderer renderer = instance.AddComponent<SpriteRenderer>();
             renderer.sortingOrder = 20;
 
-            CircleCollider2D collider = instance.AddComponent<CircleCollider2D>();
-            collider.radius = 0.2f;
-
             Rigidbody2D rigidbody = instance.AddComponent<Rigidbody2D>();
             rigidbody.gravityScale = 0f;
             rigidbody.linearDamping = 3f;
             rigidbody.angularDamping = 3f;
+            rigidbody.collisionDetectionMode = CollisionDetectionMode2D.Discrete;
 
             ResourcePickup pickup = instance.AddComponent<ResourcePickup>();
             instance.SetActive(false);

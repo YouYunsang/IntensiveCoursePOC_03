@@ -50,6 +50,7 @@ namespace IcebreakerRoguelite.POC
             GameplayEvents.ShipPoseChanged += HandleShipPoseChanged;
             GameplayEvents.ShipPathPointAdded += HandlePathPointAdded;
             GameplayEvents.RunStarted += HandleRunStarted;
+            GameplayEvents.RunReturnTeleportRequested += HandleReturnTeleportRequested;
             GameplayEvents.RunStateChanged += HandleRunStateChanged;
         }
 
@@ -61,6 +62,7 @@ namespace IcebreakerRoguelite.POC
             GameplayEvents.ShipPoseChanged -= HandleShipPoseChanged;
             GameplayEvents.ShipPathPointAdded -= HandlePathPointAdded;
             GameplayEvents.RunStarted -= HandleRunStarted;
+            GameplayEvents.RunReturnTeleportRequested -= HandleReturnTeleportRequested;
             GameplayEvents.RunStateChanged -= HandleRunStateChanged;
         }
 
@@ -142,6 +144,27 @@ namespace IcebreakerRoguelite.POC
                 _rigidbody.linearVelocity = Vector2.zero;
                 _rigidbody.angularVelocity = 0f;
             }
+        }
+
+        /// <summary>
+        /// 귀환 확정 시 화물선을 기지 출항 위치 뒤쪽으로 즉시 이동시키고 추종 경로를 초기화한다.
+        /// </summary>
+        private void HandleReturnTeleportRequested(Vector2 basePosition)
+        {
+            _path.Clear();
+            _shipPosition = basePosition;
+            _state = CargoFollowState.WaitingForPath;
+
+            if (_rigidbody == null)
+            {
+                return;
+            }
+
+            float followDistance = _config != null ? _config.FollowDistance : 2f;
+            _rigidbody.position = basePosition + Vector2.down * followDistance;
+            _rigidbody.rotation = 0f;
+            _rigidbody.linearVelocity = Vector2.zero;
+            _rigidbody.angularVelocity = 0f;
         }
 
         /// <summary>

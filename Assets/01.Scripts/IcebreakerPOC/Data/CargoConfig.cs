@@ -43,10 +43,10 @@ namespace IcebreakerRoguelite.POC
 
         [Header("Magnet")]
         [SerializeField, Min(0.1f), Tooltip("자원 파편을 끌어당기는 반경입니다.")]
-        private float _magnetRadius = 8f;
+        private float _magnetRadius = 9.5f;
 
         [SerializeField, Min(0.1f), Tooltip("자원 파편이 화물선으로 빨려 들어가는 기본 속도입니다.")]
-        private float _magnetSpeed = 10f;
+        private float _magnetSpeed = 14f;
 
         [SerializeField, Min(0.01f), Tooltip("자원 파편이 이 거리 안에 들어오면 적재를 시도합니다.")]
         private float _storeDistance = 0.35f;
@@ -59,10 +59,10 @@ namespace IcebreakerRoguelite.POC
         private float _scatterDuration = 0.45f;
 
         [SerializeField, Min(1), Tooltip("플레이 시작 시 미리 생성해 둘 자원 픽업 개수입니다.")]
-        private int _initialPickupPoolSize = 48;
+        private int _initialPickupPoolSize = 128;
 
         [SerializeField, Min(1), Tooltip("동시에 유지할 수 있는 자원 픽업 최대 개수입니다.")]
-        private int _maxPickupPoolSize = 160;
+        private int _maxPickupPoolSize = 384;
 
         /// <summary>
         /// 화물 업그레이드 레벨에 맞는 최대 무게를 반환한다.

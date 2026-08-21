@@ -141,6 +141,43 @@ namespace IcebreakerRoguelite.POC
         }
 
         /// <summary>
+        /// 지정 업그레이드 레벨만 0으로 초기화하고 자원/골드/특수 화물은 유지한다.
+        /// </summary>
+        public static void ResetUpgrade(UpgradeType type)
+        {
+            EnsureLoaded();
+
+            switch (type)
+            {
+                case UpgradeType.Engine:
+                    _data.EngineLevel = 0;
+                    break;
+                case UpgradeType.Breaker:
+                    _data.BreakerLevel = 0;
+                    break;
+                case UpgradeType.CargoCapacity:
+                    _data.CargoLevel = 0;
+                    break;
+                default:
+                    return;
+            }
+
+            SaveAndNotify();
+        }
+
+        /// <summary>
+        /// 세 업그레이드 레벨만 한 번의 저장으로 모두 0으로 초기화한다. 소비한 자원은 환불하지 않는다.
+        /// </summary>
+        public static void ResetAllUpgrades()
+        {
+            EnsureLoaded();
+            _data.EngineLevel = 0;
+            _data.BreakerLevel = 0;
+            _data.CargoLevel = 0;
+            SaveAndNotify();
+        }
+
+        /// <summary>
         /// 현재 보유 골드를 반환한다.
         /// </summary>
         public static int GetGold()

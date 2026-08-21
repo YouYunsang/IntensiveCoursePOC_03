@@ -13,7 +13,8 @@ MonoBehaviour:
   m_Name: GiantResource_02
   m_EditorClassIdentifier: Assembly-CSharp::IcebreakerRoguelite.POC.GiantResourceDefinition
   _id: giant_resource_02
-  _displayName: Ancient Mineral Mass
+  _displayName: "\uACE0\uB300 \uAD11\uBB3C \uB369\uC5B4\uB9AC"
+  _icon: {fileID: 21300000, guid: 91f4a2faa9f3a334aa94a88d28308363, type: 3}
   _debugColor: {r: 0.95, g: 0.4, b: 0.7, a: 1}
   _unitWeight: 24
   _minimumSpawnDistance: 140

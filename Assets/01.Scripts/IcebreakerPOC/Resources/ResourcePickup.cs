@@ -7,26 +7,30 @@ using DG.Tweening;
 namespace IcebreakerRoguelite.POC
 {
     /// <summary>
-    /// 빙하에서 튀어나온 뒤 잠시 흩어지고 화물선 자석에 빨려 들어가는 필드 자원 한 개를 표현한다.
+    /// 빙하에서 튀어나온 뒤 잠시 흩어지고 화물선 자석에 빨려 들어가는 비충돌 필드 자원 한 개를 표현한다.
     /// </summary>
-    [RequireComponent(typeof(Rigidbody2D), typeof(Collider2D), typeof(SpriteRenderer))]
+    [RequireComponent(typeof(Rigidbody2D), typeof(SpriteRenderer))]
     public sealed class ResourcePickup : MonoBehaviour
     {
         [SerializeField, Tooltip("같은 GameObject의 Rigidbody2D입니다. Reset에서 자동 연결됩니다.")]
         private Rigidbody2D _rigidbody;
 
-        [SerializeField, Tooltip("같은 GameObject의 Collider2D입니다. Reset에서 자동 연결됩니다.")]
-        private Collider2D _collider;
-
         [SerializeField, Tooltip("같은 GameObject의 SpriteRenderer입니다. Reset에서 자동 연결됩니다.")]
         private SpriteRenderer _renderer;
 
+        // 현재 픽업이 표현하는 자원 정적 데이터다.
         private ResourceDefinition _definition;
+        // 산개/자석 이동에 사용할 화물 설정이다.
         private CargoConfig _cargoConfig;
+        // 소비 후 현재 인스턴스를 원래 풀로 반환하는 콜백이다.
         private Action<ResourcePickup> _returnToPool;
+        // 픽업의 명시적인 현재 생명주기 상태다.
         private ResourcePickupState _state = ResourcePickupState.Inactive;
+        // 산개 상태가 종료될 때까지 남은 시간이다.
         private float _scatterTimeRemaining;
+        // 자석에 끌릴 때 추적할 화물선 위치다.
         private Vector2 _magnetTarget;
+        // 현재 유효한 자석 목표가 있는지 나타낸다.
         private bool _hasMagnetTarget;
 
         public ResourcePickupState State => _state;
@@ -37,7 +41,6 @@ namespace IcebreakerRoguelite.POC
         private void Reset()
         {
             _rigidbody = GetComponent<Rigidbody2D>();
-            _collider = GetComponent<Collider2D>();
             _renderer = GetComponent<SpriteRenderer>();
         }
 
@@ -47,12 +50,11 @@ namespace IcebreakerRoguelite.POC
         private void Awake()
         {
             _rigidbody ??= GetComponent<Rigidbody2D>();
-            _collider ??= GetComponent<Collider2D>();
             _renderer ??= GetComponent<SpriteRenderer>();
         }
 
         /// <summary>
-        /// 활성화 시 화물선 자석 펄스를 구독한다.
+        /// 활성화 시 화물선 자석 펄스와 런 종료 이벤트를 구독한다.
         /// </summary>
         private void OnEnable()
         {
@@ -74,7 +76,7 @@ namespace IcebreakerRoguelite.POC
         }
 
         /// <summary>
-        /// 풀에서 꺼낸 픽업을 새 자원 파편으로 초기화하고 주변으로 튕겨낸다.
+        /// 풀에서 꺼낸 픽업을 새 자원 파편으로 초기화하고 충돌 없이 주변으로 튕겨낸다.
         /// </summary>
         public void Spawn(ResourceDefinition definition, CargoConfig cargoConfig, Sprite sprite, Vector2 position, Vector2 impulse, Action<ResourcePickup> returnToPool)
         {
@@ -101,11 +103,6 @@ namespace IcebreakerRoguelite.POC
                 _renderer.color = definition != null ? definition.DebugColor : Color.white;
             }
 
-            if (_collider != null)
-            {
-                _collider.enabled = true;
-            }
-
             if (_rigidbody != null)
             {
                 _rigidbody.simulated = true;
@@ -117,7 +114,7 @@ namespace IcebreakerRoguelite.POC
         }
 
         /// <summary>
-        /// 흩어짐 시간을 기다린 뒤 자석 대기 상태로 전환한다.
+        /// 흩어짐 시간이 끝나면 충돌 없는 대기 상태로 고정해 불필요한 물리 계산을 줄인다.
         /// </summary>
         private void Update()
         {
@@ -127,14 +124,17 @@ namespace IcebreakerRoguelite.POC
             }
 
             _scatterTimeRemaining -= Time.deltaTime;
-            if (_scatterTimeRemaining <= 0f)
+            if (_scatterTimeRemaining > 0f)
             {
-                _state = ResourcePickupState.WaitingForMagnet;
+                return;
             }
+
+            _state = ResourcePickupState.WaitingForMagnet;
+            EnterWaitingMotionState();
         }
 
         /// <summary>
-        /// 자석에 잡힌 상태에서는 물리 충돌을 끄고 화물선 위치 값만 따라 이동한다.
+        /// 자석에 잡힌 상태에서는 충돌 없이 화물선 위치를 따라 이동한다.
         /// </summary>
         private void FixedUpdate()
         {
@@ -177,7 +177,7 @@ namespace IcebreakerRoguelite.POC
                 {
                     _state = ResourcePickupState.WaitingForMagnet;
                     _hasMagnetTarget = false;
-                    RestorePhysics();
+                    EnterWaitingMotionState();
                 }
 
                 return;
@@ -194,19 +194,9 @@ namespace IcebreakerRoguelite.POC
             if (_state != ResourcePickupState.Attracting)
             {
                 _state = ResourcePickupState.Attracting;
-                if (_collider != null)
-                {
-                    _collider.enabled = false;
-                }
-
-                if (_rigidbody != null)
-                {
-                    _rigidbody.linearVelocity = Vector2.zero;
-                    _rigidbody.angularVelocity = 0f;
-                }
+                EnterAttractingMotionState();
             }
         }
-
 
         /// <summary>
         /// 귀환 확정 시 진행 중인 자석 흡수를 취소해 귀환 중 신규 자원 적재를 막는다.
@@ -220,7 +210,7 @@ namespace IcebreakerRoguelite.POC
 
             _state = ResourcePickupState.WaitingForMagnet;
             _hasMagnetTarget = false;
-            RestorePhysics();
+            EnterWaitingMotionState();
         }
 
         /// <summary>
@@ -246,24 +236,40 @@ namespace IcebreakerRoguelite.POC
             {
                 _state = ResourcePickupState.WaitingForMagnet;
                 _hasMagnetTarget = false;
-                RestorePhysics();
+                EnterWaitingMotionState();
             }
         }
 
         /// <summary>
-        /// 자석 흡수가 중단된 경우 필드 오브젝트 물리를 다시 활성화한다.
+        /// 자석 대기 중 픽업을 Kinematic으로 고정해 선박/빙하/다른 픽업과 물리 충돌하지 않게 한다.
         /// </summary>
-        private void RestorePhysics()
+        private void EnterWaitingMotionState()
         {
-            if (_collider != null)
+            if (_rigidbody == null)
             {
-                _collider.enabled = true;
+                return;
             }
 
-            if (_rigidbody != null)
+            _rigidbody.simulated = true;
+            _rigidbody.linearVelocity = Vector2.zero;
+            _rigidbody.angularVelocity = 0f;
+            _rigidbody.bodyType = RigidbodyType2D.Kinematic;
+        }
+
+        /// <summary>
+        /// 자석 흡수 중에는 Kinematic MovePosition으로만 이동하도록 상태를 정리한다.
+        /// </summary>
+        private void EnterAttractingMotionState()
+        {
+            if (_rigidbody == null)
             {
-                _rigidbody.simulated = true;
+                return;
             }
+
+            _rigidbody.simulated = true;
+            _rigidbody.linearVelocity = Vector2.zero;
+            _rigidbody.angularVelocity = 0f;
+            _rigidbody.bodyType = RigidbodyType2D.Kinematic;
         }
 
         /// <summary>

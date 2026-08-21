@@ -13,11 +13,13 @@ MonoBehaviour:
   m_Name: Resource_01
   m_EditorClassIdentifier: Assembly-CSharp::IcebreakerRoguelite.POC.ResourceDefinition
   _id: resource_01
-  _displayName: Resource 01
+  _displayName: "\uC790\uC6D0 01"
+  _icon: {fileID: 21300000, guid: 11def4cd1257f6b4b9157c7bea3a3f8a, type: 3}
   _debugColor: {r: 0.9, g: 0.75, b: 0.35, a: 1}
   _unitWeight: 1
   _minimumSpawnDistance: 0
   _spawnWeight: 5
   _iceTier: 1
+  _depositClusterSizeRange: {x: 7, y: 11}
   _isFuel: 0
   _fuelRestoreAmount: 10

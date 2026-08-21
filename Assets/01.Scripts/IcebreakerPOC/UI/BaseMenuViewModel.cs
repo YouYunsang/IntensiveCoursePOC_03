@@ -168,9 +168,9 @@ namespace IcebreakerRoguelite.POC
             bool canPurchase = _runState == RunState.AtBase && nextCost != null && ProgressionRuntime.CanAfford(nextCost.Costs);
 
             string levelText = isMaxLevel
-                ? $"Lv.{currentLevel} / MAX"
-                : $"Lv.{currentLevel}  →  Lv.{currentLevel + 1}";
-            string buttonText = isMaxLevel ? "MAX" : canPurchase ? "UPGRADE" : "RESOURCE SHORT";
+                ? $"레벨 {currentLevel} / 최대"
+                : $"레벨 {currentLevel}  →  레벨 {currentLevel + 1}";
+            string buttonText = isMaxLevel ? "최대" : canPurchase ? "업그레이드" : "자원 부족";
 
             return new UpgradeCardPresentation(
                 type,
@@ -190,10 +190,10 @@ namespace IcebreakerRoguelite.POC
         {
             return type switch
             {
-                UpgradeType.Engine => "ENGINE",
-                UpgradeType.Breaker => "ICE BREAKER",
-                UpgradeType.CargoCapacity => "CARGO SHIP",
-                _ => type.ToString().ToUpperInvariant()
+                UpgradeType.Engine => "엔진",
+                UpgradeType.Breaker => "쇄빙기",
+                UpgradeType.CargoCapacity => "자원선",
+                _ => "알 수 없는 업그레이드"
             };
         }
 
@@ -210,11 +210,11 @@ namespace IcebreakerRoguelite.POC
                     float current = _fuelConfig != null ? _fuelConfig.GetConsumptionMultiplier(currentLevel) : 1f;
                     if (isMaxLevel || _fuelConfig == null)
                     {
-                        return $"Fuel consumption: {current * 100f:0}%";
+                        return $"연료 소모율: {current * 100f:0}%";
                     }
 
                     float next = _fuelConfig.GetConsumptionMultiplier(nextLevel);
-                    return $"Fuel consumption: {current * 100f:0}%  →  {next * 100f:0}%";
+                    return $"연료 소모율: {current * 100f:0}%  →  {next * 100f:0}%";
                 }
                 case UpgradeType.Breaker:
                 {
@@ -222,26 +222,26 @@ namespace IcebreakerRoguelite.POC
                     BreakerConfig.LevelStats next = _breakerConfig?.GetLevelStats(nextLevel);
                     if (current == null)
                     {
-                        return "Breaker performance data unavailable";
+                        return "쇄빙기 성능 데이터를 확인할 수 없습니다.";
                     }
 
                     if (isMaxLevel || next == null)
                     {
-                        return $"Tier {current.BreakerTier} / {current.DamagePerSecond:0} DPS";
+                        return $"등급 {current.BreakerTier} / 초당 피해 {current.DamagePerSecond:0}";
                     }
 
-                    return $"Tier {current.BreakerTier} / {current.DamagePerSecond:0} DPS  →  Tier {next.BreakerTier} / {next.DamagePerSecond:0} DPS";
+                    return $"등급 {current.BreakerTier} / 초당 피해 {current.DamagePerSecond:0}  →  등급 {next.BreakerTier} / 초당 피해 {next.DamagePerSecond:0}";
                 }
                 case UpgradeType.CargoCapacity:
                 {
                     float current = _cargoConfig != null ? _cargoConfig.GetMaxWeight(currentLevel) : 0f;
                     if (isMaxLevel || _cargoConfig == null)
                     {
-                        return $"Capacity: {current:0} kg";
+                        return $"적재 한도: {current:0} kg";
                     }
 
                     float next = _cargoConfig.GetMaxWeight(nextLevel);
-                    return $"Capacity: {current:0} kg  →  {next:0} kg";
+                    return $"적재 한도: {current:0} kg  →  {next:0} kg";
                 }
                 default:
                     return string.Empty;
@@ -255,16 +255,16 @@ namespace IcebreakerRoguelite.POC
         {
             if (isMaxLevel)
             {
-                return "Upgrade complete";
+                return "업그레이드 완료";
             }
 
             if (nextCost?.Costs == null || nextCost.Costs.Count == 0)
             {
-                return "Upgrade cost unavailable";
+                return "업그레이드 비용을 확인할 수 없습니다.";
             }
 
             _builder.Clear();
-            _builder.Append("Cost  ");
+            _builder.Append("비용  ");
             for (int i = 0; i < nextCost.Costs.Count; i++)
             {
                 UpgradeCatalog.ResourceCost cost = nextCost.Costs[i];
@@ -292,11 +292,11 @@ namespace IcebreakerRoguelite.POC
         {
             if (_worldConfig?.Resources == null || _worldConfig.Resources.Count == 0)
             {
-                return "Base resources unavailable";
+                return "기지 자원 정보를 확인할 수 없습니다.";
             }
 
             _builder.Clear();
-            _builder.Append("Gold  ").Append(ProgressionRuntime.GetGold()).Append('\n');
+            _builder.Append("골드  ").Append(ProgressionRuntime.GetGold()).Append('\n');
             for (int i = 0; i < _worldConfig.Resources.Count; i++)
             {
                 ResourceDefinition resource = _worldConfig.Resources[i];

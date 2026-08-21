@@ -20,9 +20,35 @@ namespace IcebreakerRoguelite.POC
         [SerializeField, Range(0f, 1f), Tooltip("일반 자원의 방향만 보여줄 때 레이더 원 안에서 표시할 고정 반지름 비율입니다.")]
         private float _approximateDirectionRadius = 0.82f;
 
+        [Header("Blip Colors")]
+        [SerializeField, Tooltip("일반 자원 지대를 표시하는 레이더 신호 색상입니다.")]
+        private Color _resourceBlipColor = Color.yellow;
+
+        [SerializeField, Tooltip("거대 자원을 표시하는 레이더 신호 색상입니다.")]
+        private Color _giantResourceBlipColor = Color.magenta;
+
+        [SerializeField, Tooltip("전리품을 표시하는 레이더 신호 색상입니다.")]
+        private Color _trophyBlipColor = Color.cyan;
+
         public float ScanRadius => _scanRadius;
         public float ScanInterval => _scanInterval;
         public int MaxTargets => _maxTargets;
         public float ApproximateDirectionRadius => _approximateDirectionRadius;
+        public Color ResourceBlipColor => _resourceBlipColor;
+        public Color GiantResourceBlipColor => _giantResourceBlipColor;
+        public Color TrophyBlipColor => _trophyBlipColor;
+
+        /// <summary>
+        /// 대상 종류에 대응하는 레이더 표시 색상을 반환한다.
+        /// </summary>
+        public Color GetBlipColor(RadarTargetCategory category)
+        {
+            return category switch
+            {
+                RadarTargetCategory.GiantResource => _giantResourceBlipColor,
+                RadarTargetCategory.Trophy => _trophyBlipColor,
+                _ => _resourceBlipColor
+            };
+        }
     }
 }

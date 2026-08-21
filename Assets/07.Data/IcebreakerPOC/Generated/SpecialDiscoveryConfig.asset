@@ -12,7 +12,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 938e07cd310c4864697bbf04821ef666, type: 3}
   m_Name: SpecialDiscoveryConfig
   m_EditorClassIdentifier: Assembly-CSharp::IcebreakerRoguelite.POC.SpecialDiscoveryConfig
-  _spawnChancePerChunk: 0.12
+  _spawnChancePerChunk: 1
   _encasedRadius: 1.6
   _iceDurabilityMultiplier: 1.35
   _pickupMoveSpeed: 7.5

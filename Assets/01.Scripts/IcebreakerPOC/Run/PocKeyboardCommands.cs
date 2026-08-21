@@ -57,7 +57,13 @@ namespace IcebreakerRoguelite.POC
 
             if (keyboard.rKey.wasPressedThisFrame)
             {
-                GameplayEvents.RequestRunReturn();
+                PocUiEvents.RequestReturnConfirmation();
+            }
+
+            if (keyboard.escapeKey.wasPressedThisFrame)
+            {
+                PocUiEvents.RequestCargoDropAction(CargoDropAction.Cancel);
+                PocUiEvents.CancelReturn();
             }
 
             if (keyboard.digit1Key.wasPressedThisFrame)
@@ -90,6 +96,11 @@ namespace IcebreakerRoguelite.POC
                 CargoCommandBus.TryDrop(SelectedCargoId, 1);
             }
 
+            if (keyboard.f6Key.wasPressedThisFrame)
+            {
+                PocUiEvents.RequestDebugResourceAction(new DebugResourceActionRequest(DebugResourceAction.TogglePanel));
+            }
+
             if (keyboard.f7Key.wasPressedThisFrame)
             {
                 GrantDebugSpecialCargo();
@@ -103,7 +114,7 @@ namespace IcebreakerRoguelite.POC
             if (keyboard.f9Key.wasPressedThisFrame)
             {
                 ProgressionRuntime.ResetSave();
-                GameplayEvents.RaisePocMessage("POC 세이브를 초기화했습니다.");
+                GameplayEvents.RaisePocMessage("테스트 세이브를 초기화했습니다.");
             }
         }
 
@@ -145,7 +156,7 @@ namespace IcebreakerRoguelite.POC
                 }
             }
 
-            GameplayEvents.RaisePocMessage("F7 테스트: Frozen 거대 자원/전리품을 기지 처리 대기열에 지급했습니다.");
+            GameplayEvents.RaisePocMessage("F7 테스트: 얼어붙은 거대 자원과 전리품을 기지 처리 대기열에 지급했습니다.");
         }
 
         /// <summary>
@@ -169,7 +180,7 @@ namespace IcebreakerRoguelite.POC
             }
 
             ProgressionRuntime.AddResources(grant);
-            GameplayEvents.RaisePocMessage($"POC 테스트용 자원을 종류별 {DEBUG_RESOURCE_GRANT_AMOUNT}개 지급했습니다.");
+            GameplayEvents.RaisePocMessage($"테스트용 자원을 종류별 {DEBUG_RESOURCE_GRANT_AMOUNT}개 지급했습니다.");
         }
 
         /// <summary>
@@ -197,7 +208,7 @@ namespace IcebreakerRoguelite.POC
             }
 
             _selectedCargoIndex = (_selectedCargoIndex + direction + _cargoResourceIds.Count) % _cargoResourceIds.Count;
-            GameplayEvents.RaisePocMessage($"버릴 화물 선택: {ResolveCargoDisplayName(SelectedCargoId)} / Backspace: 1개 버리기");
+            GameplayEvents.RaisePocMessage($"버릴 화물 선택: {ResolveCargoDisplayName(SelectedCargoId)} / 백스페이스: 1개 버리기");
         }
 
         /// <summary>

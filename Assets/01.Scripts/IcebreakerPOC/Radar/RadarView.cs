@@ -16,15 +16,6 @@ namespace IcebreakerRoguelite.POC
         [SerializeField, Min(1f), Tooltip("레이더 점 한 개의 UI 크기입니다.")]
         private float _blipSize = 10f;
 
-        [SerializeField, Tooltip("일반 자원 신호 색상입니다.")]
-        private Color _resourceColor = Color.yellow;
-
-        [SerializeField, Tooltip("거대 자원 신호 색상입니다.")]
-        private Color _giantResourceColor = Color.magenta;
-
-        [SerializeField, Tooltip("전리품 신호 색상입니다.")]
-        private Color _trophyColor = Color.cyan;
-
         // 생성된 레이더 점 Image를 재사용해 매 스캔 GC/Instantiate를 줄인다.
         private readonly List<Image> _blips = new();
         // 같은 GameObject의 RectTransform을 레이더 점 배치 기준으로 사용한다.
@@ -97,7 +88,7 @@ namespace IcebreakerRoguelite.POC
                 RadarDetection detection = detections[i];
                 RectTransform rect = _blips[i].rectTransform;
                 rect.anchoredPosition = detection.NormalizedRelativePosition * radius;
-                _blips[i].color = GetCategoryColor(detection.Category);
+                _blips[i].color = _viewModel.GetBlipColor(detection.Category);
             }
         }
 
@@ -122,17 +113,5 @@ namespace IcebreakerRoguelite.POC
             }
         }
 
-        /// <summary>
-        /// 레이더 대상 종류에 맞는 UI 색상을 반환한다.
-        /// </summary>
-        private Color GetCategoryColor(RadarTargetCategory category)
-        {
-            return category switch
-            {
-                RadarTargetCategory.GiantResource => _giantResourceColor,
-                RadarTargetCategory.Trophy => _trophyColor,
-                _ => _resourceColor
-            };
-        }
     }
 }

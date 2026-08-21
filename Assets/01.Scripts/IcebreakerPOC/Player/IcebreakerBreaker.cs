@@ -96,6 +96,7 @@ namespace IcebreakerRoguelite.POC
                 _nextImpactFeedbackTime = Time.time + IMPACT_FEEDBACK_INTERVAL;
                 float feedback = result.Blocked ? 1f : Mathf.Clamp01(result.DamageApplied / Mathf.Max(stats.DamagePerSecond * Time.fixedDeltaTime, Mathf.Epsilon));
                 GameplayEvents.RaiseIceImpactFeedback(feedback);
+                GameplayEvents.RaiseIceBreakParticleRequested(new IceBreakParticleRequest(contact.point, contact.normal, feedback));
             }
         }
 
@@ -139,6 +140,7 @@ namespace IcebreakerRoguelite.POC
             float hullDamage = _config.BlockedHullDamage + impactSpeed * _config.SpeedHullDamageFactor;
             _hull?.ApplyDamage(hullDamage);
             GameplayEvents.RaiseIceImpactFeedback(1f);
+            GameplayEvents.RaiseIceBreakParticleRequested(new IceBreakParticleRequest(contact.point, contact.normal, 1f));
         }
 
         /// <summary>

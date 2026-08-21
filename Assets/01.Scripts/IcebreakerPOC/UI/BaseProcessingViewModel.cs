@@ -269,7 +269,7 @@ namespace IcebreakerRoguelite.POC
                 if (ProgressionRuntime.TryCompleteTrophyProcessing(_instanceId, quality))
                 {
                     int income = Mathf.Max(0, Mathf.RoundToInt(trophy.GoldPerRun * quality));
-                    GameplayEvents.RaisePocMessage($"{trophy.DisplayName} 해동 완료. 품질 {quality * 100f:0}% / 전시 수익 {income} Gold per run.");
+                    GameplayEvents.RaisePocMessage($"{trophy.DisplayName} 해동 완료. 품질 {quality * 100f:0}% / 탐사당 전시 수익 {income} 골드.");
                 }
 
                 EndProcessing();
@@ -419,7 +419,7 @@ namespace IcebreakerRoguelite.POC
         {
             if (_mode == BaseProcessingMode.None || _definition == null || _config == null)
             {
-                PocUiEvents.RaiseProcessingSessionChanged(new ProcessingSessionPresentation(false, BaseProcessingMode.None, string.Empty, string.Empty, string.Empty, string.Empty, 0, 0, Color.white));
+                PocUiEvents.RaiseProcessingSessionChanged(new ProcessingSessionPresentation(false, BaseProcessingMode.None, string.Empty, string.Empty, string.Empty, string.Empty, string.Empty, 0, 0, null, Color.white));
                 return;
             }
 
@@ -432,23 +432,25 @@ namespace IcebreakerRoguelite.POC
 
             float normalized = progress.Length > 0 ? progressSum / progress.Length : 0f;
             float quality = CalculateRecoverableQuality();
-            string title = _mode == BaseProcessingMode.Thawing ? $"THAW BAY - {_definition.DisplayName}" : $"DRILL BAY - {_definition.DisplayName}";
+            string title = _mode == BaseProcessingMode.Thawing ? $"해동 작업 - {_definition.DisplayName}" : $"분해 작업 - {_definition.DisplayName}";
             string instruction = _mode == BaseProcessingMode.Thawing
-                ? "Hold and drag the flame across frozen cells. Heating already-cleared cells causes permanent loss."
-                : "Hold and drag the drill across the exposed resource. Drill work adds no further quality loss.";
+                ? "마우스를 누른 채 드래그하여 얼음을 녹이세요. 이미 해동된 부분을 계속 가열하면 영구적인 손실이 발생합니다."
+                : "마우스를 누른 채 드래그하여 노출된 자원을 분해하세요. 드릴 작업에서는 추가 품질 손실이 발생하지 않습니다.";
             string qualityText = _definition.Kind == SpecialCargoKind.Trophy
-                ? $"TROPHY QUALITY  {quality * 100f:0.0}%"
-                : $"RECOVERABLE RESOURCE  {quality * 100f:0.0}%";
+                ? $"전리품 품질  {quality * 100f:0.0}%"
+                : $"회수 가능 자원  {quality * 100f:0.0}%";
 
             PocUiEvents.RaiseProcessingSessionChanged(new ProcessingSessionPresentation(
                 true,
                 _mode,
+                _instanceId,
                 title,
                 instruction,
-                $"WORK PROGRESS  {normalized * 100f:0}%",
+                $"작업 진행도  {normalized * 100f:0}%",
                 qualityText,
                 _config.Columns,
                 _config.Rows,
+                _definition.Icon,
                 _definition.SubjectColor));
         }
     }

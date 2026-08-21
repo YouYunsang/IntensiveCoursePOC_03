@@ -16,3 +16,6 @@ MonoBehaviour:
   _scanInterval: 0.14
   _maxTargets: 64
   _approximateDirectionRadius: 0.82
+  _resourceBlipColor: {r: 1, g: 0.92156863, b: 0.015686275, a: 1}
+  _giantResourceBlipColor: {r: 1, g: 0, b: 1, a: 1}
+  _trophyBlipColor: {r: 0, g: 1, b: 1, a: 1}

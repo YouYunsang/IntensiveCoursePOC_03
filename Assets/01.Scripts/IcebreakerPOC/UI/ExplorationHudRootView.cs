@@ -55,7 +55,7 @@ namespace IcebreakerRoguelite.POC
 
             _canvasGroup.alpha = presentation.Visible ? 1f : 0f;
             _canvasGroup.interactable = presentation.Visible;
-            _canvasGroup.blocksRaycasts = false;
+            _canvasGroup.blocksRaycasts = presentation.Visible;
         }
     }
 }

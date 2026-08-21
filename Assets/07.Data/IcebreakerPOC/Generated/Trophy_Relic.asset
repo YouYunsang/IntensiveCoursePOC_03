@@ -13,7 +13,8 @@ MonoBehaviour:
   m_Name: Trophy_Relic
   m_EditorClassIdentifier: Assembly-CSharp::IcebreakerRoguelite.POC.TrophyDefinition
   _id: trophy_ancient_relic
-  _displayName: Ancient Expedition Relic
+  _displayName: "\uACE0\uB300 \uD0D0\uC0AC\uB300 \uC720\uBB3C"
+  _icon: {fileID: 21300000, guid: 91f4a2faa9f3a334aa94a88d28308363, type: 3}
   _debugColor: {r: 0.55, g: 1, b: 0.82, a: 1}
   _unitWeight: 13
   _minimumSpawnDistance: 160

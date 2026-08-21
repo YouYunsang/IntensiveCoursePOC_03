@@ -18,6 +18,9 @@ namespace IcebreakerRoguelite.POC
         [SerializeField, Min(1), Tooltip("이 자원 빙하에 적용할 권장 빙하 강도 단계입니다.")]
         private int _iceTier = 1;
 
+        [SerializeField, Tooltip("하나의 자원 지대를 구성할 자원 빙하 블럭 수의 최소/최대 범위입니다. 일반 자원만 사용합니다.")]
+        private Vector2Int _depositClusterSizeRange = new(5, 9);
+
         [Header("Fuel")]
         [SerializeField, Tooltip("일반 화물이 아니라 즉시 연료로 흡수되는 특수 자원인지 여부입니다.")]
         private bool _isFuel;
@@ -28,6 +31,7 @@ namespace IcebreakerRoguelite.POC
         public float MinimumSpawnDistance => _minimumSpawnDistance;
         public float SpawnWeight => _spawnWeight;
         public int IceTier => _iceTier;
+        public Vector2Int DepositClusterSizeRange => _depositClusterSizeRange;
         public bool IsFuel => _isFuel;
         public float FuelRestoreAmount => _fuelRestoreAmount;
     }

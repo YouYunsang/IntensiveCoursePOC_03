@@ -147,22 +147,22 @@ namespace IcebreakerRoguelite.POC
         {
             ProgressionRuntime.EnsureLoaded();
             _builder.Clear();
-            _builder.Append("ICEBREAKER POC\n");
-            _builder.Append("State: ").Append(_runState).Append('\n');
-            _builder.Append("Fuel: ").Append(_fuelCurrent.ToString("0.0")).Append(" / ").Append(_fuelMax.ToString("0.0")).Append('\n');
-            _builder.Append("Hull: ").Append(_hullCurrent.ToString("0.0")).Append(" / ").Append(_hullMax.ToString("0.0")).Append('\n');
-            _builder.Append("Cargo: ").Append(_cargoCurrent.ToString("0.0")).Append(" / ").Append(_cargoMax.ToString("0.0")).Append(" kg\n");
-            _builder.Append("Engine Lv.").Append(ProgressionRuntime.GetUpgradeLevel(UpgradeType.Engine));
-            _builder.Append(" | Breaker Lv.").Append(ProgressionRuntime.GetUpgradeLevel(UpgradeType.Breaker));
-            _builder.Append(" | Cargo Lv.").Append(ProgressionRuntime.GetUpgradeLevel(UpgradeType.CargoCapacity)).Append('\n');
+            _builder.Append("쇄빙선 테스트\n");
+            _builder.Append("상태: ").Append(GetRunStateDisplayName(_runState)).Append('\n');
+            _builder.Append("연료: ").Append(_fuelCurrent.ToString("0.0")).Append(" / ").Append(_fuelMax.ToString("0.0")).Append('\n');
+            _builder.Append("선체: ").Append(_hullCurrent.ToString("0.0")).Append(" / ").Append(_hullMax.ToString("0.0")).Append('\n');
+            _builder.Append("화물: ").Append(_cargoCurrent.ToString("0.0")).Append(" / ").Append(_cargoMax.ToString("0.0")).Append(" kg\n");
+            _builder.Append("엔진 레벨 ").Append(ProgressionRuntime.GetUpgradeLevel(UpgradeType.Engine));
+            _builder.Append(" | 쇄빙기 레벨 ").Append(ProgressionRuntime.GetUpgradeLevel(UpgradeType.Breaker));
+            _builder.Append(" | 자원선 레벨 ").Append(ProgressionRuntime.GetUpgradeLevel(UpgradeType.CargoCapacity)).Append('\n');
 
             AppendRunCargo();
             AppendBaseResources();
 
-            _builder.Append("\nControls\n");
-            _builder.Append("W/S or ↑/↓: throttle/reverse | A/D or ←/→: turn\n");
-            _builder.Append("Enter: depart | R: commit return (no fuel use) | Base 1/2/3: Engine/Breaker/Cargo upgrade\n");
-            _builder.Append("[ / ]: select carried resource | Backspace: drop 1 | F8: grant test resources | F9: reset save");
+            _builder.Append("\n조작법\n");
+            _builder.Append("W/S 또는 ↑/↓: 전진/후진 | A/D 또는 ←/→: 선회\n");
+            _builder.Append("엔터 키: 출항 | R: 귀환 확인 | 기지 1/2/3: 엔진/쇄빙기/자원선 업그레이드\n");
+            _builder.Append("[ / ]: 버릴 화물 선택 | 백스페이스: 1개 버리기 | F8: 테스트 자원 지급 | F9: 세이브 초기화");
 
             StatusText = _builder.ToString();
             _isDirty = false;
@@ -176,11 +176,11 @@ namespace IcebreakerRoguelite.POC
         {
             if (_cargoSnapshot?.ItemCounts == null || _cargoSnapshot.ItemCounts.Count == 0)
             {
-                _builder.Append("Run Cargo: empty\n");
+                _builder.Append("탐사 화물: 비어 있음\n");
                 return;
             }
 
-            _builder.Append("Run Cargo: ");
+            _builder.Append("탐사 화물: ");
             bool first = true;
             foreach (KeyValuePair<string, int> pair in _cargoSnapshot.ItemCounts)
             {
@@ -206,7 +206,7 @@ namespace IcebreakerRoguelite.POC
                 return;
             }
 
-            _builder.Append("Base: ");
+            _builder.Append("기지: ");
             for (int i = 0; i < _worldConfig.Resources.Count; i++)
             {
                 ResourceDefinition resource = _worldConfig.Resources[i];
@@ -243,7 +243,23 @@ namespace IcebreakerRoguelite.POC
                 }
             }
 
-            return resourceId;
+            return "알 수 없는 자원";
+        }
+
+        /// <summary>
+        /// 내부 런 상태를 한국어 사용자 표시 이름으로 변환한다.
+        /// </summary>
+        private static string GetRunStateDisplayName(RunState state)
+        {
+            return state switch
+            {
+                RunState.AtBase => "기지",
+                RunState.Exploring => "탐험 중",
+                RunState.Returning => "귀환 처리 중",
+                RunState.Completing => "정산 중",
+                RunState.Failed => "탐사 실패",
+                _ => "알 수 없음"
+            };
         }
     }
 }

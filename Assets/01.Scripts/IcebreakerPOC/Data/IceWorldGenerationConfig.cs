@@ -43,10 +43,10 @@ namespace IcebreakerRoguelite.POC
         [SerializeField, Range(0f, 1f), Tooltip("각 청크에 자원 빙하 지대가 하나 생성될 기본 확률입니다.")]
         private float _resourceDepositChancePerChunk = 0.28f;
 
-        [SerializeField, Vector2IntRange(1, 12), Tooltip("한 자원 빙하가 파괴될 때 방출할 자원 개수 범위입니다.")]
-        private Vector2Int _resourceYieldRange = new(3, 7);
+        [SerializeField, Vector2IntRange(1, 12), Tooltip("자원 지대의 개별 자원 빙하 블럭 하나가 파괴될 때 방출할 자원 개수 범위입니다.")]
+        private Vector2Int _resourceYieldRange = new(5, 10);
 
-        [SerializeField, Min(0.5f), Tooltip("큰 자원 빙하 GameObject의 기본 반지름입니다.")]
+        [SerializeField, Min(0.5f), Tooltip("자원 지대를 구성하는 개별 자원 빙하 블럭 GameObject의 기본 반지름입니다.")]
         private float _largeDepositRadius = 1.25f;
 
         [SerializeField, Tooltip("거리 오름차순으로 빙하 난이도 구간을 정의합니다.")]

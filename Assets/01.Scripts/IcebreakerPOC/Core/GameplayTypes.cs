@@ -139,6 +139,24 @@ namespace IcebreakerRoguelite.POC
     }
 
     /// <summary>
+    /// 쇄빙 접촉 위치에서 IceBreakParticle을 재생하기 위한 불변 연출 요청 데이터다.
+    /// </summary>
+    public readonly struct IceBreakParticleRequest
+    {
+        /// <summary>쇄빙 접촉점, 표면 법선, 연출 강도를 구성한다.</summary>
+        public IceBreakParticleRequest(Vector2 worldPosition, Vector2 surfaceNormal, float intensity)
+        {
+            WorldPosition = worldPosition;
+            SurfaceNormal = surfaceNormal.sqrMagnitude > Mathf.Epsilon ? surfaceNormal.normalized : Vector2.up;
+            Intensity = Mathf.Clamp01(intensity);
+        }
+
+        public Vector2 WorldPosition { get; }
+        public Vector2 SurfaceNormal { get; }
+        public float Intensity { get; }
+    }
+
+    /// <summary>
     /// 필드에 방출할 자원 묶음을 전달한다.
     /// </summary>
     public readonly struct ResourceBurstRequest

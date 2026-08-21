@@ -141,7 +141,7 @@ namespace IcebreakerRoguelite.POC
             bool visible = _runState == RunState.AtBase;
             PocUiEvents.RaiseBaseOperationsChanged(new BaseOperationsPresentation(
                 visible,
-                $"GOLD  {ProgressionRuntime.GetGold()}",
+                $"골드  {ProgressionRuntime.GetGold()}",
                 BuildFrozenText(frozen),
                 BuildDisplayText(records, selectedTrophy),
                 BuildWarehouseText(warehouse, selectedTrophy),
@@ -224,16 +224,16 @@ namespace IcebreakerRoguelite.POC
         {
             if (frozen == null || frozen.Count == 0)
             {
-                return "FROZEN CARGO\nNo special cargo waiting for thaw.";
+                return "얼어붙은 화물\n해동을 기다리는 특수 화물이 없습니다.";
             }
 
             _selectedFrozenIndex = Mathf.Clamp(_selectedFrozenIndex, 0, frozen.Count - 1);
             SpecialCargoRecord record = frozen[_selectedFrozenIndex];
             SpecialCargoDefinition definition = _catalog != null ? _catalog.FindById(record.DefinitionId) : null;
-            string name = definition != null ? definition.DisplayName : record.DefinitionId;
-            string kind = record.Kind == SpecialCargoKind.Trophy ? "TROPHY" : "GIANT RESOURCE";
+            string name = definition != null ? definition.DisplayName : "알 수 없는 특수 화물";
+            string kind = record.Kind == SpecialCargoKind.Trophy ? "전리품" : "거대 자원";
             float weight = definition != null ? definition.UnitWeight : 0f;
-            return $"FROZEN CARGO  {_selectedFrozenIndex + 1}/{frozen.Count}\n{name}  |  {kind}  |  {weight:0.0}kg\nThaw before permanent acquisition.";
+            return $"얼어붙은 화물  {_selectedFrozenIndex + 1}/{frozen.Count}\n{name}  |  {kind}  |  {weight:0.0}kg\n완전히 획득하려면 먼저 해동해야 합니다.";
         }
 
         /// <summary>
@@ -243,7 +243,7 @@ namespace IcebreakerRoguelite.POC
         {
             if (selectedTrophy == null)
             {
-                return "TROPHY DISPLAY\nNo trophy definitions available.";
+                return "전리품 전시대\n등록된 전리품 종류가 없습니다.";
             }
 
             SpecialCargoRecord displayed = null;
@@ -260,11 +260,11 @@ namespace IcebreakerRoguelite.POC
 
             if (displayed == null)
             {
-                return $"TROPHY DISPLAY\n{selectedTrophy.DisplayName}\nNot discovered yet.";
+                return $"전리품 전시대\n{selectedTrophy.DisplayName}\n아직 발견하지 못했습니다.";
             }
 
             int income = Mathf.Max(0, Mathf.RoundToInt(selectedTrophy.GoldPerRun * displayed.Quality));
-            return $"TROPHY DISPLAY\n{selectedTrophy.DisplayName}\nQuality {displayed.Quality * 100f:0}%  |  +{income} Gold / run";
+            return $"전리품 전시대\n{selectedTrophy.DisplayName}\n품질 {displayed.Quality * 100f:0}%  |  탐사당 +{income} 골드";
         }
 
         /// <summary>
@@ -274,18 +274,18 @@ namespace IcebreakerRoguelite.POC
         {
             if (selectedTrophy == null)
             {
-                return "WAREHOUSE\nNo trophy selected.";
+                return "전리품 창고\n선택된 전리품이 없습니다.";
             }
 
             if (warehouse == null || warehouse.Count == 0)
             {
-                return $"WAREHOUSE\n{selectedTrophy.DisplayName}\nNo duplicate copies.";
+                return $"전리품 창고\n{selectedTrophy.DisplayName}\n보관 중인 중복 전리품이 없습니다.";
             }
 
             _selectedWarehouseIndex = Mathf.Clamp(_selectedWarehouseIndex, 0, warehouse.Count - 1);
             SpecialCargoRecord record = warehouse[_selectedWarehouseIndex];
             int saleValue = Mathf.Max(0, Mathf.RoundToInt(selectedTrophy.BaseSaleValue * record.Quality));
-            return $"WAREHOUSE COPY  {_selectedWarehouseIndex + 1}/{warehouse.Count}\n{selectedTrophy.DisplayName}\nQuality {record.Quality * 100f:0}%  |  Sale {saleValue} Gold";
+            return $"창고 전리품  {_selectedWarehouseIndex + 1}/{warehouse.Count}\n{selectedTrophy.DisplayName}\n품질 {record.Quality * 100f:0}%  |  판매가 {saleValue} 골드";
         }
 
         /// <summary>
@@ -334,7 +334,7 @@ namespace IcebreakerRoguelite.POC
             int saleValue = Mathf.Max(0, Mathf.RoundToInt(trophy.BaseSaleValue * record.Quality));
             if (ProgressionRuntime.TrySellWarehouseTrophy(record.InstanceId, saleValue))
             {
-                GameplayEvents.RaisePocMessage($"{trophy.DisplayName} 복제본을 {saleValue} Gold에 판매했습니다.");
+                GameplayEvents.RaisePocMessage($"{trophy.DisplayName} 복제본을 {saleValue} 골드에 판매했습니다.");
                 _selectedWarehouseIndex = 0;
             }
         }

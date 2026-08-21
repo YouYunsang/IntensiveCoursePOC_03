@@ -166,8 +166,8 @@ namespace IcebreakerRoguelite.POC
         {
             return _runState switch
             {
-                RunState.Returning => "RETURNING - FUEL CONSUMPTION STOPPED",
-                RunState.Exploring => "EXPLORING   |   R: COMMIT RETURN",
+                RunState.Returning => "귀환 처리 중",
+                RunState.Exploring => "탐험 중   |   R: 귀환",
                 _ => string.Empty
             };
         }
@@ -179,11 +179,11 @@ namespace IcebreakerRoguelite.POC
         {
             if (_cargoSnapshot?.ItemCounts == null || _cargoSnapshot.ItemCounts.Count == 0)
             {
-                return "Cargo hold: empty";
+                return "화물칸: 비어 있음";
             }
 
             _builder.Clear();
-            _builder.Append("Cargo hold: ");
+            _builder.Append("화물칸: ");
             bool first = true;
             foreach (KeyValuePair<string, int> pair in _cargoSnapshot.ItemCounts)
             {
@@ -222,7 +222,7 @@ namespace IcebreakerRoguelite.POC
             }
 
             SpecialCargoDefinition specialCargo = _specialCargoCatalog != null ? _specialCargoCatalog.FindById(resourceId) : null;
-            return specialCargo != null ? specialCargo.DisplayName : resourceId;
+            return specialCargo != null ? specialCargo.DisplayName : "알 수 없는 화물";
         }
     }
 }
